@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Журнал изменений — Mafia bot</title>
+<meta name="description" content="Технический changelog Discord-бота для игр в Мафию.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕵️</text></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@400;700&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #eef0f2;
+    --surface: #ffffff;
+    --surface-2: #f7f8fa;
+    --text: #17181c;
+    --text-muted: #5b5e66;
+    --text-faint: #8c8f96;
+    --border: #dadde1;
+    --border-soft: #e6e8eb;
+    --accent: #c81e3a;
+    --accent-strong: #ff0000;
+    --accent-contrast: #ffffff;
+    --tone-add: #1f8a5f;
+    --tone-fix: #b5720a;
+    --tone-change: #3b5bab;
+    --tone-remove: #8a2c2c;
+    --tone-doc: #5b5e8a;
+    --tone-perf: #157a7a;
+    --tone-note: #71757d;
+    --shadow: 0 1px 2px rgba(20, 20, 25, 0.04), 0 8px 24px rgba(20, 20, 25, 0.05);
+    --radius: 10px;
+    font-family: "Golos Text", "Segoe UI", system-ui, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131417;
+      --surface: #1b1d22;
+      --surface-2: #202329;
+      --text: #e8e6e3;
+      --text-muted: #a3a09a;
+      --text-faint: #6f7178;
+      --border: #2b2e35;
+      --border-soft: #23262c;
+      --accent: #ff5468;
+      --accent-strong: #ff2020;
+      --accent-contrast: #17181c;
+      --tone-add: #4fbf8f;
+      --tone-fix: #e0a53d;
+      --tone-change: #7f9bdc;
+      --tone-remove: #d97a7a;
+      --tone-doc: #a3a6e0;
+      --tone-perf: #4fd0d0;
+      --tone-note: #8b8e96;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  code {
+    font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 0.05em 0.4em;
+    color: var(--text);
+  }
+
+  h1, h2, h3 { font-family: "PT Serif", Georgia, "Times New Roman", serif; text-wrap: balance; }
+
+  /* ---------- Masthead ---------- */
+  .masthead {
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .masthead-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 2.6rem 2rem 2.2rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .masthead-eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-strong);
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0 0.85rem;
+  }
+  .masthead-eyebrow::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--accent-strong);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 18%, transparent);
+    flex: none;
+  }
+  .masthead h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 4vw, 3rem);
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -0.01em;
+  }
+  .masthead p {
+    margin: 0.85rem 0 0;
+    max-width: 46ch;
+    color: var(--text-muted);
+    font-size: 1.02rem;
+  }
+  .masthead-stat {
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    color: var(--text-faint);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    white-space: nowrap;
+  }
+  .masthead-stat strong {
+    display: block;
+    font-family: "PT Serif", serif;
+    font-size: 1.9rem;
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 0.35rem;
+  }
+
+  /* ---------- Layout ---------- */
+  .layout {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 2.4rem 2rem 6rem;
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    gap: 3rem;
+    align-items: start;
+  }
+
+  nav.toc {
+    position: sticky;
+    top: 1.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    max-height: calc(100vh - 3.2rem);
+    overflow-y: auto;
+    padding-right: 0.4rem;
+  }
+  nav.toc .toc-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin: 0 0 0.6rem;
+  }
+  nav.toc a {
+    color: var(--text-muted);
+    padding: 0.5rem 0.7rem;
+    border-radius: 7px;
+    font-size: 0.87rem;
+    border-left: 2px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  nav.toc a:hover { background: var(--surface-2); text-decoration: none; color: var(--text); }
+  nav.toc a .toc-date {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.68rem;
+    color: var(--text-faint);
+    letter-spacing: 0.02em;
+  }
+  nav.toc a.unreleased { border-left-color: var(--accent-strong); }
+  nav.toc a.unreleased .toc-date { color: var(--accent-strong); }
+
+  main { min-width: 0; display: flex; flex-direction: column; gap: 2.6rem; }
+
+  /* ---------- Entry ---------- */
+  article.entry {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 2rem 2.1rem 2.2rem;
+    scroll-margin-top: 1.4rem;
+  }
+  article.entry.unreleased {
+    background: transparent;
+    border: 1px dashed var(--border);
+    box-shadow: none;
+    padding: 1.4rem 2.1rem;
+  }
+  .entry-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.3rem;
+  }
+  .entry-date {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.82rem;
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .entry-hash {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+    color: var(--text-faint);
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 0.08em 0.5em;
+  }
+  article.entry h2 {
+    margin: 0.2rem 0 0.7rem;
+    font-size: 1.32rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .entry-intro {
+    color: var(--text-muted);
+    font-size: 0.96rem;
+    margin: 0 0 1.5rem;
+    max-width: 68ch;
+  }
+
+  .group { margin-top: 1.5rem; }
+  .group:first-of-type { margin-top: 0; }
+  .group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--tone);
+    margin: 0 0 0.65rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-soft);
+    width: 100%;
+  }
+  .group-label::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 1px;
+    background: var(--tone);
+    flex: none;
+  }
+  .group.add { --tone: var(--tone-add); }
+  .group.fix { --tone: var(--tone-fix); }
+  .group.change { --tone: var(--tone-change); }
+  .group.remove { --tone: var(--tone-remove); }
+  .group.doc { --tone: var(--tone-doc); }
+  .group.perf { --tone: var(--tone-perf); }
+  .group.note { --tone: var(--tone-note); }
+
+  .group ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.65rem; }
+  .group li {
+    position: relative;
+    padding-left: 1.1rem;
+    font-size: 0.94rem;
+    color: var(--text);
+  }
+  .group li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--tone);
+    opacity: 0.85;
+  }
+  .group li strong { font-weight: 700; }
+  .group li em { color: var(--text-muted); font-style: normal; }
+
+  .entry-footer {
+    margin-top: 1.7rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-soft);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+    color: var(--text-faint);
+  }
+  .entry-footer strong { color: var(--tone-add); font-weight: 600; }
+
+  .unreleased p { margin: 0; color: var(--text-faint); font-size: 0.9rem; font-style: italic; }
+  .unreleased .entry-date { color: var(--text-faint); }
+
+  footer.page-footer {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 2rem 3.5rem;
+    color: var(--text-faint);
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc {
+      position: static;
+      flex-direction: row;
+      overflow-x: auto;
+      max-height: none;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.5rem;
+    }
+    nav.toc a { flex: none; }
+    .masthead-stat { text-align: left; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <p class="masthead-eyebrow">Discord · Мафия</p>
+      <h1>Журнал изменений</h1>
+      <p>Технический changelog бота для тематических игр в Мафию — от первого коммита до последней рабочей сессии.</p>
+    </div>
+    <div class="masthead-stat">
+      <strong>9</strong>
+      зафиксированных&nbsp;релизов<br>
+      2026-08-27 → 2026-08-28
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Список версий">
+    <p class="toc-label">Релизы</p>
+    <a class="unreleased" href="#unreleased"><span class="toc-date">не выпущено</span>текущая ветка</a>
+    <a href="#b23e802"><span class="toc-date">2026-08-28</span>Реестр Role, расширяемость</a>
+    <a href="#a49486b2"><span class="toc-date">2026-08-28</span>Аудит: безопасность и голосование</a>
+    <a href="#a1488c1"><span class="toc-date">2026-08-28</span>Чистка manage-panel.ts</a>
+    <a href="#c9b9723"><span class="toc-date">2026-08-28</span>Роль ведущего по ID</a>
+    <a href="#abeef37"><span class="toc-date">2026-08-28</span>Баги живого плейтеста</a>
+    <a href="#c3cf364"><span class="toc-date">2026-08-27</span>DI для тестов</a>
+    <a href="#a7a7bd89"><span class="toc-date">2026-08-27</span>Разбор index.ts</a>
+    <a href="#d3e17b7"><span class="toc-date">2026-08-27</span>Первый коммит</a>
+  </nav>
+
+  <main>
+    <article class="entry unreleased" id="unreleased">
+      <div class="entry-head"><span class="entry-date">Не выпущено</span></div>
+      <p>Накопленные, но ещё не закоммиченные изменения — пусто: всё из предыдущей сессии закоммичено, см. записи ниже.</p>
+    </article>
+
+    <article class="entry" id="b23e802">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-28</span>
+        <span class="entry-hash">b23e802</span>
+      </div>
+      <h2>Закрытие оставшихся находок аудита: реестр Role, расширяемость, ops-хардненинг</h2>
+      <p class="entry-intro">Вторая волна правок по тому же <code>code-review-report.html</code> — пункты «Игровая логика»/«Расширяемость», оставшиеся открытыми после <code>49486b2</code>, плюс мелкие ops/tooling находки.</p>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено · расширяемость</p>
+        <ul>
+          <li><strong><code>Role</code>-тип теперь выведен из единого реестра.</strong> <code>game/roles.ts</code> получил <code>ROLE_IDS</code> (именованные константы <code>DON</code>/<code>MAFIA</code>/<code>SHERIFF</code>/<code>DOCTOR</code>/<code>CIVILIAN</code>), <code>Role</code> в <code>engine.ts</code> теперь <code>typeof ROLE_IDS[keyof typeof ROLE_IDS]</code> вместо независимого инлайн-юниона строковых литералов. Хранимые в БД и показываемые игрокам строки не изменились — только 8 файлов с захардкоженными литералами переведены на константы.</li>
+          <li><strong><code>roleIcon</code> теперь компилятивно привязан к <code>ROLE_METADATA</code>.</strong> <code>presentation/emojis.ts</code> использует <code>Record&lt;Role, string&gt;</code> вместо тернарной цепочки — забытая иконка для новой роли теперь ошибка компиляции, а не тихий пробел в UI.</li>
+          <li><strong>Типобезопасная абстракция для table-scoped состояния.</strong> <code>infrastructure/runtime-state.ts</code> получил <code>registerTableScopedCleanup()</code>/<code>clearTableScopedState()</code> — каждая Map/Set регистрирует свою очистку рядом с объявлением вместо ручного списка в <code>provisioning.ts</code>. Попутно найдена и закрыта утечка: <code>voiceWaitRuns</code> никогда не чистился при удалении стола.</li>
+          <li><strong><code>manage-panel.ts</code>'s меню на 5 действий.</strong> Две параллельные тернарные цепочки заменены одной таблицей <code>MANAGE_ACTION_CONFIG</code> — добавление 6-го действия теперь одна правка вместо двух.</li>
+        </ul>
+      </div>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено · ops/tooling</p>
+        <ul>
+          <li><strong>Dry-run для <code>migrate-to-postgres.ts</code>.</strong> Флаг <code>--dry-run</code>/<code>DRY_RUN=1</code> считает и логирует объём миграции по сущностям без записи в Postgres; реальный путь миграции теперь логирует прогресс каждые 100 записей.</li>
+          <li><strong>Обработчик ошибок пула Postgres.</strong> <code>postgres-store.ts</code>'s <code>createPostgresStore</code> подписан на <code>pool.on("error", ...)</code> — ошибка простаивающего клиента <code>pg</code> больше не роняет процесс необработанным исключением.</li>
+          <li><strong>Понятное сообщение об ошибке <code>pg_dump</code>.</strong> <code>backup-postgres.ts</code> — ENOENT при отсутствии <code>pg_dump</code> по пути из <code>PG_DUMP_PATH</code>/дефолту теперь явно указывает на переменную окружения вместо сырого ENOENT.</li>
+          <li><strong>Валидация <code>ERROR_WEBHOOK_URL</code> при старте.</strong> <code>config.ts</code>'s <code>validateErrorWebhookConfig</code> предупреждает (не падает) в консоль, если вебхук задан, но не является валидным URL — раньше опечатка тихо проглатывалась <code>.catch(() =&gt; undefined)</code> в <code>errors.ts</code> навсегда.</li>
+          <li><strong>Баг склонения «минутаы» в <code>voice-waiting.ts</code>.</strong> <code>secondsLeft &gt;= 120 ? "ы" : ""</code>, приклеенный к основе «минута», давал «2 минутаы» вместо «2 минуты». Заменено на полноценную функцию склонения по правилам русского числительного (1/21/31 → минута, 2-4/22-24 → минуты, остальное → минут, с исключением на 11-14).</li>
+        </ul>
+      </div>
+
+      <div class="group note">
+        <p class="group-label">Расследовано и оставлено как есть</p>
+        <ul>
+          <li><strong><code>game-events.ts</code>/<code>technical-errors.ts</code></strong> — тонкие обёртки-делегаты признаны намеренным архитектурным решением (DI-шов для тестов), не багом; схлопывание слоя не выполнено как непропорционально рискованный рефакторинг ради находки, которую сам аудит называет придиркой.</li>
+          <li><strong><code>uniqueVotes</code> в <code>engine.ts</code></strong> — смешение семантик ключа дедупликации подтверждено недостижимым в текущем коде (все живые пути записи голосов передают <code>roundNumber</code>); не тронуто, чтобы не рисковать историческими данными.</li>
+          <li><strong><code>database.ts</code></strong> (смешение канонических типов с LowDB-реализацией) — 22 импортёра/30 упоминаний типов, вынесение в <code>storage/contracts.ts</code> признано слишком большим по поверхности изменением; оставлено как продуктовое решение.</li>
+        </ul>
+      </div>
+
+      <div class="entry-footer">Тестов: <strong>297/297</strong> (было 276) · <code>npm run check</code> зелёный · ничего не запушено — у проекта нет настроенного git remote.</div>
+    </article>
+
+    <article class="entry" id="a49486b2">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-28</span>
+        <span class="entry-hash">49486b2</span>
+      </div>
+      <h2>Устранение находок технического аудита: cross-guild авторизация, критический баг голосования, переголосование при ничьей, оптимизация БД</h2>
+      <p class="entry-intro">Полный technical due-diligence аудит (<code>code-review-report.html</code>) дал приоритизированный список находок по всей кодовой базе; эта сессия закрыла почти весь список, плюс два бага, найденные по ходу самой доработки.</p>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено · безопасность и корректность</p>
+        <ul>
+          <li><strong>Критический баг многодневного голосования.</strong> Проверка «уже голосовал» в <code>presentation/buttons/voting.ts</code> сравнивала с историей голосов <strong>всей партии</strong>, а не текущего дня (<code>getVotes</code> намеренно возвращает полную историю ради финального отчёта, <code>clearVoting</code> — задокументированная пустышка). Игрок, проголосовавший в День 1, был навсегда заблокирован от голосования до конца игры. Исправлено: проверка привязана к <code>roundNumber</code> текущего дня.</li>
+          <li><strong>Отсутствие guild-scoping в обработчиках.</strong> Добавлен <code>isTableHostInGuild(table, interaction)</code> (<code>src/security/authorization.ts</code>) и применён в 11 файлах presentation-слоя плюс <code>night-actions.ts</code> — совпадения <code>hostId</code> больше недостаточно, стол должен ещё принадлежать гильдии, откуда пришло взаимодействие. Осознанно не применено к <code>role-confirm.ts</code> (DM-контекст, <code>interaction.guildId</code> всегда <code>null</code>).</li>
+          <li><strong>Два бага несогласованного релиза лока <code>tableActionCoordinator</code></strong> (один класс, разные направления): <code>manage-select.ts</code> освобождал лок как <code>completed: true</code> безусловно (упавшее исключение блокировало легитимный повтор хоста на 30с); <code>manage-group.ts</code>'s блок переключения фаз — наоборот, <code>completed: false</code> безусловно (успешное переключение никогда не дедуплицировалось). Оба переведены на единый паттерн <code>let xCompleted = false</code> → <code>true</code> перед успешным <code>return</code>.</li>
+          <li><strong>Мультитенантный cooldown алертов.</strong> <code>infrastructure/errors.ts</code>'s cooldown вебхука ошибок переведён с одной глобальной переменной на <code>Map&lt;guildId, timestamp&gt;</code> — всплеск ошибок в одной гильдии больше не подавляет уведомление о несвязанной ошибке в другой.</li>
+        </ul>
+      </div>
+
+      <div class="group add">
+        <p class="group-label">Добавлено · новая механика по запросу</p>
+        <ul>
+          <li><strong>Переголосование при ничьей на дневном голосовании.</strong> При равенстве голосов хост запускает переголосование среди набравших поровну кандидатов кнопкой (<code>table-lifecycle/voting.ts</code>'s <code>runTieRevoteRound</code>) — без автотаймеров, полностью на усмотрение хоста.</li>
+          <li><strong>Эскалация «поднять всех» при повторной ничье.</strong> Если переголосование снова заканчивается ничьей, хост может запустить голосование города за одновременный вывод всех, кто опять набрал поровну (<code>runEliminateAllPoll</code>), с новым host-confirm хендлером <code>confirm-eliminate-all:</code>. Исключение по house rule: при ровно 4 живых игроках повторная ничья означает «сегодня никого не выводят, наступает ночь» без эскалации.</li>
+        </ul>
+      </div>
+
+      <div class="group remove">
+        <p class="group-label">Удалено · мёртвый код</p>
+        <ul>
+          <li>Три подтверждённо недостижимые ветки select-обработчика в <code>elimination-foul.ts</code> (<code>undo-foul:</code>, <code>foul:</code>, <code>eliminate:</code>) — ни для одной не нашлось живого продюсера select-меню. Осталась только реально используемая <code>eliminate-cause:</code>.</li>
+          <li>Мёртвый параметр <code>_canStart</code> в <code>presentation/registration.ts</code>'s <code>registrationRow</code>.</li>
+        </ul>
+      </div>
+
+      <div class="group change">
+        <p class="group-label">Изменено · рефакторинг без изменения поведения</p>
+        <ul>
+          <li><code>game-result.ts</code>'s <code>publishGameResult</code> (95 строк) разобрана на 7 именованных шагов; попутно убрана мёртвая переменная <code>detailLines</code>.</li>
+          <li><code>provisioning.ts</code>'s <code>deleteTableResources</code> (73 строки) разобрана на 5 именованных шагов.</li>
+          <li><code>manage-group.ts</code>'s блок переключения фаз (52 строки) разобран на 5 именованных шагов.</li>
+        </ul>
+      </div>
+
+      <div class="group perf">
+        <p class="group-label">Оптимизация</p>
+        <ul>
+          <li>Тикающие циклы голосования (<code>runCandidateVotingRound</code>, <code>runTieRevoteRound</code>) больше не запрашивают БД безусловно каждую секунду — добавлен <code>voteChangeCounters</code>, тик перечитывает БД только если счётчик реально изменился с прошлого тика. Заодно устранён дублирующийся запрос голосов на каждого кандидата внутри <code>runTieRevoteRound</code>'s <code>tally()</code>.</li>
+        </ul>
+      </div>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено · найдено в процессе самой доработки</p>
+        <ul>
+          <li>Оба новых тикающих цикла переголосования при обрыве (хост поставил паузу/удалил стол посреди процесса) продолжали считать и объявлять итог в канал, который мог уже не существовать — исправлено по образцу <code>runCandidateVotingRound</code>, которая в такой ситуации корректно останавливается.</li>
+          <li>Порядок операций в <code>runEliminateAllPoll</code>: <code>activeEliminateAllPolls.delete(tableId)</code> случайно оказался переставлен перед вызовом <code>tally()</code> при исправлении предыдущего пункта, из-за чего подсчёт голосов «за»/«против» стал читать уже удалённую запись. Найдено и исправлено до коммита.</li>
+        </ul>
+      </div>
+
+      <div class="group doc">
+        <p class="group-label">Документация</p>
+        <ul>
+          <li><code>code-review-report.html</code> (новый файл в корне проекта) — полный технический аудит с секцией «Изменения после аудита».</li>
+          <li><code>CLAUDE.md</code> — новый раздел «Voting: tie-break revote and DB round-trip caching», обновлена структурная карта, задокументированы оба найденных бага релиза лока в разделе «Concurrency».</li>
+        </ul>
+      </div>
+
+      <div class="entry-footer"><code>npm run check</code> зелёный — <strong>276/276</strong> (было 248, +28 новых тестов, все — регресс-тесты на конкретные найденные баги).</div>
+    </article>
+
+    <article class="entry" id="a1488c1">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-28</span>
+        <span class="entry-hash">a1488c1</span>
+      </div>
+      <h2>Удаление мёртвого кода в <code>manage-panel.ts</code></h2>
+
+      <div class="group remove">
+        <p class="group-label">Удалено</p>
+        <ul>
+          <li>Недостижимый блок обработки <code>manage:day:</code>/<code>manage:night:</code> в <code>manage-panel.ts</code> (29 строк) — ни одна кнопка нигде в <code>src/</code> не создаёт такой customId, реальная смена фазы идёт только через <code>manage-group.ts</code>. Тот же класс бага, что и два более ранних мёртвых ветвления в этом проекте. Вместе с кодом удалён и тест, который его покрывал — этот путь не воспроизводим через реальный UI.</li>
+        </ul>
+      </div>
+
+      <div class="entry-footer"><code>npm run check</code> зелёный — <strong>168/168</strong> (169 минус удалённый тест мёртвого пути).</div>
+    </article>
+
+    <article class="entry" id="c9b9723">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-28</span>
+        <span class="entry-hash">c9b9723</span>
+      </div>
+      <h2>Дедупликация permission-логики, реальная ценность <code>repositories/*</code>, роль ведущего по ID</h2>
+
+      <div class="group add">
+        <p class="group-label">Добавлено</p>
+        <ul>
+          <li>Роль ведущего теперь выбирается через штатный Discord role-select (<code>RoleSelectMenu</code>) после сохранения настроек, а не вводится текстом — хранится по ID роли, а не по имени. Старое сравнение по имени осталось как резервный вариант для серверов, ещё не выбравших роль заново.</li>
+          <li><code>isServerAdmin()</code> в <code>security/authorization.ts</code> — единая проверка права Administrator, переиспользуется вместо дублирующейся inline-проверки.</li>
+          <li>Кэш списка игроков стола в <code>repositories/players.ts</code> (по образцу уже существовавшего кэша столов), плюс валидация входных данных на границе репозитория (номер места, размер начисляемого фола).</li>
+          <li>Прямые юнит-тесты на <code>hasHostAccess</code> и <code>missingBotPermissions</code> (было покрыто только тестами хендлеров, косвенно).</li>
+          <li><code>restoreEliminatedPlayerAccess()</code> — общая функция возврата прав выбывшему игроку (роль, ник, доступ в каналы, доступ в канал мафии), убрала четырёхкратное дублирование этой логики по разным хендлерам.</li>
+        </ul>
+      </div>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено</p>
+        <ul>
+          <li>SECURITY-аудит распространён ещё на 11 проверок прав ведущего, которые изначально остались без него: <code>table-actions.ts</code>, все 6 проверок в <code>undo-actions.ts</code>, кнопки голосования, <code>nomination-revive.ts</code>, <code>manage-extra.ts</code>.</li>
+          <li><code>undo-eliminate</code> — единственная из четырёх копий логики восстановления игрока, которая не возвращала доступ в канал мафии Дону/Чёрному игроку после отмены их выбытия. Теперь все четыре места используют одну функцию и ведут себя одинаково.</li>
+        </ul>
+      </div>
+
+      <div class="entry-footer"><code>npm run check</code> зелёный — <strong>169/169</strong>.</div>
+    </article>
+
+    <article class="entry" id="abeef37">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-28</span>
+        <span class="entry-hash">abeef37</span>
+      </div>
+      <h2>Баги живого плейтеста, устранение дублирования, аудит и миграции схемы</h2>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено · найдено на живом сервере</p>
+        <ul>
+          <li>Удаление категории/каналов/роли стола при завершении игры больше не пропускает реальные ошибки молча — только по-настоящему «уже нет» (коды Discord 10003/10011) считается штатной ситуацией.</li>
+          <li>Лог ночного убийства всегда писал «Дон выбрал цель», даже когда стрелял последний живой Чёрный игрок (Дон уже мёртв) — теперь указывается фактический исполнитель.</li>
+          <li>Значения причины выбытия (<code>deathCause</code>) не совпадали с CHECK-constraint'ом реальной Postgres-схемы — автовывод за 4 фола падал бы под настоящей БД. Добавлена причина «Нарушение правил».</li>
+          <li>Тестовый сценарий (симуляция окончания игры) не удалял каналы/роль/категорию стола — они копились на сервере навсегда. Добавлена очистка сирот (<code>removeOrphanedTableRoles</code>) при каждом запуске бота.</li>
+          <li>Повторный выбор уже активной фазы в панели ведущего тихо повторял все побочные эффекты, включая повторную рассылку ночных панелей Шерифу/Доктору/мафии посреди ночи.</li>
+        </ul>
+      </div>
+
+      <div class="group add">
+        <p class="group-label">Добавлено</p>
+        <ul>
+          <li>Итоги игры (эмбед) теперь показывают, кто кого убил ночью, и ролевые иконки в порядке выбывания.</li>
+          <li>Категории в журнале действий (<code>event</code>/<code>security</code>) — отказ в правах на хостовое действие оставляет аудиторский след, а не только тихий эфемерный отказ игроку.</li>
+          <li>Уведомление в канал управления столом при сбое восстановления после рестарта бота — раньше об этом узнавали только прямым запросом к БД.</li>
+          <li>Именованные, отслеживаемые миграции схемы Postgres (<code>migrations.ts</code> + таблица <code>schema_migrations</code>) — взамен безымянных <code>ALTER TABLE</code> вразброс.</li>
+          <li>Роль ведущего получает явный доступ к служебному каналу на сервере.</li>
+        </ul>
+      </div>
+
+      <div class="group change">
+        <p class="group-label">Изменено</p>
+        <ul>
+          <li>Устранено тройное дублирование подбора ролевой иконки (<code>emojis.ts</code>) и дублирование снятия прав у выбывшего игрока (<code>revokeEliminatedPlayerAccess</code>).</li>
+          <li><code>game-start.ts</code> (~175-строчный хендлер) разбит на 4 именованные функции.</li>
+          <li>Эмодзи на кнопках убраны везде, где есть текстовая подпись — оставлены только на иконках служебной панели без текста.</li>
+          <li>Удалён подтверждённо недостижимый код (мёртвая ветка вывода игрока, неиспользуемые переменные).</li>
+        </ul>
+      </div>
+
+      <div class="group doc">
+        <p class="group-label">Документация</p>
+        <ul>
+          <li><code>CLAUDE.md</code>: разделы «Schema migrations» и «Concurrency: two lock primitives».</li>
+          <li><code>RELEASE_CHECKLIST.md</code>: заполнен раздел «Перед продажей».</li>
+          <li><code>.env.example</code>: описаны все переменные окружения, которые реально читает код.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="entry" id="c3cf364">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-27</span>
+        <span class="entry-hash">c3cf364</span>
+      </div>
+      <h2>Разбор <code>select-handler</code>/<code>table-lifecycle</code>, DI для тестов, чистка storage</h2>
+
+      <div class="group add">
+        <p class="group-label">Добавлено</p>
+        <ul>
+          <li><code>presentation/select-handler.ts</code> и <code>services/table-lifecycle.ts</code> разбиты на тонкие роутеры поверх доменных модулей — по образцу более раннего разбора <code>button-handler.ts</code>.</li>
+          <li>DI-механизм для тестов (<code>infrastructure/swappable.ts</code>, test-swappable <code>discord-client.ts</code> и <code>storage/runtime-store.ts</code>) — тесты больше не трогают ни реальный Discord API, ни реальную Postgres.</li>
+          <li>164 теста хендлеров/инфраструктуры на основе этого DI-механизма.</li>
+        </ul>
+      </div>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено</p>
+        <ul>
+          <li><code>postgres-store.ts</code> переписан в читаемом виде: общие функции маппинга строк вместо копипасты, многострочные методы вместо однострочников.</li>
+          <li>Убран мёртвый синхронный API хранилища (<code>tables</code>/<code>players</code>/<code>findTable</code> и т.д.), который ронял бы процесс под Postgres при первом же вызове.</li>
+          <li>Утечка памяти в <code>InteractionRateLimiter</code> — Map пользователей росла бесконечно, никогда не освобождалась.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="entry" id="a7a7bd89">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-27</span>
+        <span class="entry-hash">7a7bd89</span>
+      </div>
+      <h2>Разбор диспетчера интеракций в <code>index.ts</code></h2>
+
+      <div class="group change">
+        <p class="group-label">Изменено</p>
+        <ul>
+          <li>Таблицы диспетчеризации кнопок и select-меню вынесены из <code>index.ts</code> в <code>presentation/button-handler.ts</code>/<code>select-handler.ts</code>, кнопочный хендлер дополнительно разбит по доменам (<code>presentation/buttons/*</code> — по файлу на игровую область: старт игры, отмена действий, подтверждения, панель ведущего, голосование, действия со столом, служебная панель, подтверждение роли).</li>
+          <li><code>index.ts</code>: 2434 строки → ~150 строк.</li>
+        </ul>
+      </div>
+
+      <p class="entry-intro" style="margin-top: 1.4rem;">Эта разбивка напрямую устранила источник двух реальных багов из предыдущей плоской <code>if</code>-цепочки: недостижимую ветку и «мёртвый» обработчик select-меню.</p>
+    </article>
+
+    <article class="entry" id="d3e17b7">
+      <div class="entry-head">
+        <span class="entry-date">2026-08-27</span>
+        <span class="entry-hash">d3e17b7</span>
+      </div>
+      <h2>Первый коммит: хардненинг конкурентности, транзакций и модульности</h2>
+
+      <div class="group add">
+        <p class="group-label">Добавлено</p>
+        <ul>
+          <li>Блокировки на уровне стола (<code>TableActionCoordinator</code>) и <code>deferUpdate</code> почти во всех изменяющих состояние хендлерах интеракций.</li>
+          <li>Транзакция Postgres для атомарного вывода игрока с одновременной очисткой раунда.</li>
+          <li>Уникальный constraint в БД против дублирования ночных действий.</li>
+          <li>Rate limiter на пользователя.</li>
+          <li>Первый разбор <code>index.ts</code>: логика жизненного цикла стола вынесена в <code>src/services/table-lifecycle.ts</code>.</li>
+        </ul>
+      </div>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено</p>
+        <ul>
+          <li>Две мёртвые/недостижимые ветки кода.</li>
+          <li>Обработчик слэш-команд, который никогда не регистрировался в Discord — удалён.</li>
+        </ul>
+      </div>
+    </article>
+  </main>
+</div>
+
+<footer class="page-footer">
+  Ведётся вручную по формату <a href="https://keepachangelog.com/" target="_blank" rel="noopener">Keep a Changelog</a> · записи — сжатая версия рабочих сессий.
+</footer>
+
+</body>
+</html>
