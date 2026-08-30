@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Code Review — Discord Mafia Bot</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --panel: #ffffff; --text: #1c2128; --text-dim: #57606a;
+    --border: #d0d7de; --accent: #2563eb; --good: #1a7f37; --good-bg: #dafbe1;
+    --mid: #9a6700; --mid-bg: #fff8c5; --bad: #b30021; --bad-bg: #ffebe9;
+    --uncertain: #6639ba; --uncertain-bg: #f2ebff; --code-bg: #f0f2f5;
+    --pro: #0969da; --pro-bg: #ddf4ff; --avg: #9a6700; --avg-bg: #fff8c5;
+    --am: #b30021; --am-bg: #ffebe9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.55;
+  }
+  code, pre { font-family: "SF Mono", Consolas, "Cascadia Code", monospace; }
+  code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.88em; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px 80px; }
+
+  header.top {
+    background: linear-gradient(135deg,#111827,#1f2937); color: #fff;
+    padding: 40px 24px 32px;
+  }
+  header.top .wrap { padding-bottom: 0; }
+  header.top h1 { margin: 0 0 6px; font-size: 1.8rem; }
+  header.top .meta { color: #cbd5e1; font-size: 0.95rem; }
+  header.top .meta span { margin-right: 18px; }
+
+  nav.toc {
+    position: sticky; top: 0; z-index: 50; background: rgba(247,248,250,0.97);
+    backdrop-filter: blur(4px); border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+  }
+  nav.toc .inner { max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  nav.toc strong { margin-right: 8px; color: var(--text-dim); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  nav.toc a {
+    text-decoration: none; font-size: 0.83rem; color: var(--text);
+    background: #fff; border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px;
+  }
+  nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+  section { padding: 40px 0 8px; border-bottom: 1px solid var(--border); }
+  section:last-of-type { border-bottom: none; }
+  h2 { font-size: 1.4rem; margin: 0 0 4px; scroll-margin-top: 58px; }
+  h2 .path { font-weight: 400; color: var(--text-dim); font-size: 0.95rem; display: block; margin-top: 2px; }
+  h3 { font-size: 1.02rem; margin: 26px 0 10px; }
+
+  table.summary { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 0.9rem; }
+  table.summary th, table.summary td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  table.summary th { background: #eef1f5; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-dim); }
+  table.summary tr:last-child td { border-bottom: none; }
+  table.summary tr:hover td { background: #fafbfc; }
+  table.summary td.mod a { text-decoration: none; color: var(--text); font-weight: 600; }
+  table.summary td.mod a:hover { color: var(--accent); }
+
+  .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
+  .s-good { background: var(--good-bg); color: var(--good); }
+  .s-mid  { background: var(--mid-bg); color: var(--mid); }
+  .s-bad  { background: var(--bad-bg); color: var(--bad); }
+  .s-na   { background: #eceef1; color: var(--text-dim); font-weight: 500; }
+
+  .lvl { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .lvl-pro { background: var(--pro-bg); color: var(--pro); }
+  .lvl-avg { background: var(--avg-bg); color: var(--avg); }
+  .lvl-am  { background: var(--am-bg); color: var(--am); }
+
+  .badgerow { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 6px; align-items: center; }
+  .badgerow .item { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; display: flex; gap: 8px; align-items: center; }
+  .badgerow .item .label { color: var(--text-dim); }
+
+  .just { color: var(--text-dim); font-size: 0.9rem; margin: 4px 0 0; }
+
+  ul.evid { padding-left: 20px; margin: 6px 0 0; }
+  ul.evid li { margin-bottom: 9px; font-size: 0.93rem; }
+  h4.sub-good { color: var(--good); font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.03em; margin: 20px 0 6px; }
+  h4.sub-bad  { color: var(--bad); font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.03em; margin: 20px 0 6px; }
+
+  .unc { background: var(--uncertain-bg); color: var(--uncertain); font-weight: 700; font-size: 0.72rem; padding: 1px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; }
+  .fixed { background: var(--good-bg); color: var(--good); font-weight: 700; font-size: 0.72rem; padding: 1px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; }
+
+  .changelog { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin-top: 16px; }
+  .changelog ul { padding-left: 20px; margin: 8px 0 0; }
+  .changelog li { margin-bottom: 10px; font-size: 0.93rem; }
+  .changelog h4 { margin: 18px 0 6px; font-size: 0.95rem; }
+
+  .final { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 24px 28px; margin-top: 14px; }
+  .final h3 { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; }
+  @media (max-width: 780px) { .grid2 { grid-template-columns: 1fr; } }
+  ol.rank li, ul.strengths li { margin-bottom: 12px; font-size: 0.93rem; }
+  ol.rank { padding-left: 22px; }
+  ul.strengths { padding-left: 20px; }
+  .sev { font-weight: 700; font-size: 0.72rem; padding: 1px 7px; border-radius: 5px; margin-right: 6px; }
+  .sev-high { background: var(--bad-bg); color: var(--bad); }
+  .sev-med { background: var(--mid-bg); color: var(--mid); }
+
+  .unc-list li { margin-bottom: 10px; font-size: 0.9rem; }
+  .foot { text-align: center; color: var(--text-dim); font-size: 0.82rem; padding: 30px 0 0; }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --text-dim: #8b949e;
+      --border: #30363d; --accent: #58a6ff; --good: #56d364; --good-bg: #12261d;
+      --mid: #e3b341; --mid-bg: #2b2111; --bad: #ff7b72; --bad-bg: #2d1214;
+      --uncertain: #b088f9; --uncertain-bg: #221a35; --code-bg: #1b2129;
+      --pro: #79c0ff; --pro-bg: #10243c; --avg: #e3b341; --avg-bg: #2b2111;
+      --am: #ff7b72; --am-bg: #2d1214;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --text-dim: #8b949e;
+    --border: #30363d; --accent: #58a6ff; --good: #56d364; --good-bg: #12261d;
+    --mid: #e3b341; --mid-bg: #2b2111; --bad: #ff7b72; --bad-bg: #2d1214;
+    --uncertain: #b088f9; --uncertain-bg: #221a35; --code-bg: #1b2129;
+    --pro: #79c0ff; --pro-bg: #10243c; --avg: #e3b341; --avg-bg: #2b2111;
+    --am: #ff7b72; --am-bg: #2d1214;
+  }
+  :root[data-theme="dark"] nav.toc { background: rgba(13,17,23,0.97); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <h1>Технический аудит: Discord Mafia Bot</h1>
+    <div class="meta">
+      <span>📅 Аудит от 28 августа 2026 · обновлено после четвёртого раунда (30 августа 2026, high-effort ре-аудит, не закоммичено)</span>
+      <span>🔧 Разделы «Изменения после аудита» (раунд 1), «Второй раунд исправлений», «Третий раунд: ручной обход по модулям» и «Четвёртый раунд: high-effort ре-аудит» ниже</span>
+      <span>📦 TypeScript / ESM / discord.js v14 / LowDB + PostgreSQL</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="inner">
+    <strong>Разделы</strong>
+    <a href="#changelog">Изменения после аудита</a>
+    <a href="#changelog2">Второй раунд исправлений</a>
+    <a href="#changelog3">Третий раунд</a>
+    <a href="#changelog4">Четвёртый раунд</a>
+    <a href="#summary">Сводная таблица</a>
+    <a href="#u1">index.ts</a>
+    <a href="#u2">buttons/*</a>
+    <a href="#u3">selects/*</a>
+    <a href="#u4">UI-билдеры</a>
+    <a href="#u5">table-lifecycle/*</a>
+    <a href="#u6">services/*</a>
+    <a href="#u7">game/*</a>
+    <a href="#u8">infrastructure/*</a>
+    <a href="#u11">security</a>
+    <a href="#u12">config/database</a>
+    <a href="#u9">storage/*</a>
+    <a href="#u10">repositories/*</a>
+    <a href="#u13">test/*</a>
+    <a href="#u14">activity/ (вне объёма)</a>
+    <a href="#final">Итоги проекта</a>
+    <a href="#uncertainty">Неопределённость</a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+<section id="changelog">
+  <h2>Изменения после аудита<span class="path">Раунд исправлений, проведённый по итогам этого отчёта — все правки прошли полный <code>npm run check</code> (build → typecheck:test → test), 248 → 276 тестов</span></h2>
+  <div class="changelog">
+    <h4>🔴 Устранённые находки из раздела «Итоги проекта» (высокая серьёзность)</h4>
+    <ul>
+      <li><strong>Мультитенантная изоляция ошибок и guild-scoping — закрыто.</strong> Cooldown алертов (<code>errors.ts</code>) переведён с одного глобального таймера на <code>Map&lt;guildId, timestamp&gt;</code> — всплеск ошибок в одной гильдии больше не подавляет уведомление о несвязанной ошибке в другой. Добавлен общий хелпер <code>isTableHostInGuild(table, interaction)</code> (<code>security/authorization.ts</code>) и применён в 11 файлах presentation-слоя — теперь совпадения <code>hostId</code> недостаточно, стол должен ещё и принадлежать гильдии, откуда пришло взаимодействие. Добавлены выделенные тесты cross-guild изоляции.</li>
+      <li><strong>Эскалация хосту при недоступности мафия-канала — закрыто решением, не кодом.</strong> Обсуждено с автором проекта: текущее логирование в канал логов признано достаточным уведомлением; решение о повторном запуске стола с новым посевом и о судьбе не подключившегося игрока остаётся ручным действием хоста. Код не менялся.</li>
+      <li><strong>Живой плейтест на реальном сервере</strong> — статус не изменился, остаётся вне зоны кодовых правок.</li>
+    </ul>
+
+    <h4>🟡 Устранённые находки по модулям (из «Слабые стороны» каждого юнита)</h4>
+    <ul>
+      <li><strong>Юнит 3 / 8 — несогласованный релиз лока (два случая одного класса бага).</strong> И <code>manage-select.ts:79</code> (<code>releaseManageSelectLock(true)</code> безусловно), и <code>manage-group.ts:97</code> (<code>releasePhaseLock(false)</code> безусловно) исправлены на паттерн <code>let xCompleted = false → true перед успешным return</code>, как везде в кодовой базе. Оба подтверждены регресс-тестами.</li>
+      <li><strong>Юнит 2 / 3 — коллизия customId <code>undo-foul:</code>.</strong> Три подтверждённо недостижимые ветки в <code>elimination-foul.ts</code> (<code>undo-foul:</code>, <code>foul:</code>, <code>eliminate:</code> — ни для одной не нашлось живого продюсера select-меню) удалены; осталась только реально используемая <code>eliminate-cause:</code>.</li>
+      <li><strong>Юнит 3 — «don-miss» без побочного эффекта.</strong> Расследовано и закрыто как non-issue: отсутствие мутации состояния — корректная симуляция игрового исхода «промах» (см. <code>resolveKillDecision</code> в <code>game/engine.ts</code>), а не баг.</li>
+      <li><strong>Юнит 4 — мёртвый параметр.</strong> <code>registration.ts</code>'s <code>_canStart</code> удалён вместе с бесполезным касте́ом на вызывающей стороне.</li>
+      <li><strong>Юнит 5 — частые DB round-trip'ы в голосовании.</strong> Добавлен общий счётчик изменений (<code>voteChangeCounters</code>, <code>runtime-state.ts</code>), бампящийся ровно в одном месте — обработчике <code>vote:</code>. Тикающие циклы (<code>runCandidateVotingRound</code>, <code>runTieRevoteRound</code>) теперь перечитывают БД только когда счётчик реально изменился, а не безусловно каждую секунду. Заодно устранена ещё одна находка: <code>tally()</code> в <code>runTieRevoteRound</code> запрашивал голоса отдельно на каждого кандидата вместо одного общего чтения. Оба изменения подтверждены perf-регресс-тестами, считающими число вызовов <code>getVotes</code>.</li>
+      <li><strong>Юнит 5 — <code>game-result.ts</code> без декомпозиции.</strong> Функция на 95 строк разобрана на 7 именованных шагов (<code>ensureResultsChannel</code>, <code>buildResultSummaryEmbed</code>, <code>nightKillerFor</code>, <code>buildEliminationOrder</code>, <code>buildVoteRoundBlocks</code>, <code>buildNightRoundBlocks</code>, <code>buildDetailEmbeds</code>); попутно убрана мёртвая переменная <code>detailLines</code>, вычислявшаяся, но нигде не использовавшаяся.</li>
+      <li><strong><code>provisioning.ts</code>'s <code>deleteTableResources</code> без декомпозиции.</strong> Функция на 73 строки разобрана на 5 именованных шагов (<code>deleteTableChannels</code>, <code>deleteTablePlayerRole</code>, <code>collectMafiaGuildMembersToKick</code>, <code>cleanupMafiaGuildResources</code>, <code>clearTableRuntimeState</code>).</li>
+      <li><strong>Юнит 3 — <code>manage-group.ts</code>'s блок переключения фаз без декомпозиции.</strong> Разобран на 5 именованных шагов (<code>applyPhaseChannelPermissions</code>, <code>buildMorningAnnouncementExtras</code>, <code>mutePlayersForPhase</code>, <code>openNightActionPanels</code>, <code>switchDayNightPhase</code>).</li>
+      <li><strong>Юнит 6 — неявная обработка ничьей в голосовании.</strong> Реализовано полноценное переголосование: при равенстве голосов хост запускает переголосование кнопкой (без автотаймеров — управление полностью на хосте); если ничья повторяется, город голосует за одновременный вывод всех, кто снова набрал поровну (кнопка «Начать голосование за общий вывод»); исключение — при ровно 4 живых игроках повторная ничья означает «никого не выводят, наступает ночь» без эскалации (по игровому house rule). Реализация задокументирована в <code>table-lifecycle/voting.ts</code>: <code>runTieRevoteRound</code>, <code>runEliminateAllPoll</code>.</li>
+    </ul>
+
+    <h4>🆕 Найдено и исправлено в процессе (не было в исходном аудите)</h4>
+    <ul>
+      <li><strong>[Критично] Игрок не мог голосовать со второго дня партии.</strong> Проверка «уже голосовал» (<code>presentation/buttons/voting.ts</code>) сравнивала со <em>всей</em> историей голосов партии, а не с текущим днём — задуманный сброс (<code>clearVoting</code>) намеренно является пустышкой ради сохранения истории для финального отчёта. Игрок, проголосовавший в День 1, был навсегда заблокирован. Исправлено: проверка теперь привязана к <code>roundNumber</code> текущего дня. Найдено при реализации переголосования — без этого фикса переголосование было бы невозможно реализовать корректно.</li>
+      <li><strong>Обрыв переголосования мог слать сообщения в удалённый канал.</strong> Если хост ставил паузу/удалял стол посреди переголосования (<code>runTieRevoteRound</code>) или опроса «поднять всех» (<code>runEliminateAllPoll</code>), обе функции всё равно продолжали считать и объявлять итог — в отличие от <code>runCandidateVotingRound</code>, которая в такой ситуации корректно останавливается. Исправлено по тому же паттерну; добавлены 2 регресс-теста.</li>
+      <li><strong>Порядок операций сломал подсчёт в <code>runEliminateAllPoll</code>.</strong> При исправлении предыдущего пункта запись <code>activeEliminateAllPolls.delete(tableId)</code> была случайно переставлена <em>перед</em> вызовом <code>tally()</code>, из-за чего подсчёт голосов «за»/«против» стал читать уже удалённую запись. Найдено и исправлено в рамках той же сессии, до коммита.</li>
+    </ul>
+
+    <p class="just" style="margin-top:16px;"><strong>Всё ещё открыто, без изменений:</strong> детальный список архитектурных пунктов, которые изначально были помечены как продуктовые/дизайн-решения, а не баги — захардкоженные ID эмодзи (<code>emojis.ts</code>, блокер white-label), колода ровно на 10 игроков (<code>game/roles.ts</code>), позиционный SQL и <code>any</code>-типизация row-mapping в <code>postgres-store.ts</code>, кэши репозиториев без TTL. См. соответствующие разделы по юнитам ниже — тексты находок оставлены как есть, без правок, поскольку решение по ним не принято.</p>
+  </div>
+</section>
+
+<section id="changelog2">
+  <h2>Второй раунд исправлений<span class="path">Коммит <code>b23e802</code> — закрытие оставшихся находок Игровая логика/Расширяемость плюс шесть мелких ops/tooling пунктов. Полный <code>npm run check</code> зелёный, 276 → 297 тестов</span></h2>
+  <div class="changelog">
+    <h4>🟡 Устранённые архитектурные находки (Расширяемость)</h4>
+    <ul>
+      <li><strong>Юнит 7 — <code>Role</code>-тип как единственный источник типизации.</strong> <code>game/roles.ts</code> получил <code>ROLE_IDS</code> — именованные константы (<code>DON</code>/<code>MAFIA</code>/<code>SHERIFF</code>/<code>DOCTOR</code>/<code>CIVILIAN</code>), из которых теперь выводится <code>Role</code> (<code>engine.ts</code>), вместо независимого инлайн-юниона строковых литералов. Хранимые в БД и показываемые игрокам строки байт-в-байт не изменились (подтверждено диффом значений) — миграция данных не требовалась. 8 файлов с захардкоженными литералами переведены на константы. Полный localization-ready слой «отображаемое имя отдельно от id» признан слишком большой по риску (потребовал бы миграции БД) и не реализован — сделан безопасный минимум.</li>
+      <li><strong>Юнит 4 — ролевая иконка не связана с реестром метаданных.</strong> <code>emojis.ts</code>'s <code>roleIcon</code> теперь <code>Record&lt;Role, string&gt;</code> вместо тернарной цепочки — добавление роли без иконки теперь ошибка компиляции, а не тихий пробел в UI. Значения ID эмодзи не менялись.</li>
+      <li><strong>Юнит 1 / 8 — конвенция роста <code>runtime-state.ts</code> не защищена типами.</strong> Добавлены <code>registerTableScopedCleanup()</code>/<code>clearTableScopedState()</code> — каждая table-scoped Map/Set регистрирует свою очистку рядом с объявлением, а не через ручной список в <code>provisioning.ts</code>. Попутно найдена и закрыта утечка: <code>voiceWaitRuns</code> никогда не чистился при удалении стола (тот же класс бага, что уже был закрыт для других Map в первом раунде).</li>
+      <li><strong>Юнит 2 — дорогое расширение большого меню.</strong> <code>manage-panel.ts</code>'s две параллельные тернарные цепочки для 5 действий (<code>nominate</code>/<code>eliminate</code>/<code>revive</code>/<code>foul-add</code>/<code>foul-remove</code>) заменены одной таблицей <code>MANAGE_ACTION_CONFIG</code> — добавление 6-го действия теперь одна правка вместо двух.</li>
+    </ul>
+
+    <h4>🟢 Ops/tooling находки (Коммерциализация)</h4>
+    <ul>
+      <li><strong>Юнит 9 — нет safety-сети у миграции lowdb→postgres.</strong> <code>migrate-to-postgres.ts</code> получил флаг <code>--dry-run</code>/<code>DRY_RUN=1</code> — считает и логирует объём миграции по сущностям без записи в Postgres; реальный путь теперь логирует прогресс каждые 100 записей.</li>
+      <li><strong>Юнит 9 — нет обработки ошибок пула соединений.</strong> <code>createPostgresStore</code> подписан на <code>pool.on("error", ...)</code> — ошибка простаивающего клиента <code>pg</code> (стандартный подводный камень пакета) больше не роняет процесс необработанным исключением. Ретрай-логика намеренно не добавлена — находка была именно про необработанное исключение, не про политику ретраев.</li>
+      <li><strong>Юнит 9 — захардкоженный Windows-путь к <code>pg_dump.exe</code>.</strong> Подтверждено: переопределение через <code>PG_DUMP_PATH</code> уже существовало и работает — находка изначально помечена «не критично», подтверждение осталось в силе. Сообщение об ошибке ENOENT (например, при запуске на Linux) теперь явно указывает на <code>PG_DUMP_PATH</code> вместо сырого системного текста.</li>
+      <li><strong>Юнит 12 — тихий сбой алертинга при неверном <code>ERROR_WEBHOOK_URL</code>.</strong> <code>config.ts</code> получил <code>validateErrorWebhookConfig</code> — предупреждает (не падает) в консоль при старте, если вебхук задан, но не является валидным URL. Раньше опечатка тихо и навсегда проглатывалась <code>.catch(() =&gt; undefined)</code> в <code>errors.ts</code> без единого сигнала оператору.</li>
+      <li><strong>Юнит 6 — нет прямого теста <code>grantMafiaRoomAccess</code>.</strong> Функция экспортирована (визуальное изменение, тот же паттерн, что и для guard-хелперов <code>night-actions.ts</code>) и покрыта 3 прямыми тестами: успешный путь, игрок ещё не вступил в мафия-гильдию, проглатывание ошибки 10009 Unknown Overwrite.</li>
+      <li><strong>Юнит 4 — отсутствие тестового покрытия <code>voice-waiting.ts</code>/<code>service-panel.ts</code>.</strong> Добавлены <code>test/handlers/voice-waiting.test.ts</code> (7 тестов) и <code>test/handlers/service-panel.test.ts</code> (2 теста).</li>
+    </ul>
+
+    <h4>🆕 Найдено и исправлено в процессе (не было в исходном аудите)</h4>
+    <ul>
+      <li><strong>Юнит 4 — ложно заявленная корректность склонения «минута»/«минуты».</strong> Исходный аудит отметил <code>voice-waiting.ts:8</code> как «реальная деталь i18n… корректно склоняет» — при более внимательной проверке во время написания regression-теста обнаружилось, что код конкатенировал <code>"минута" + "ы"</code> при ≥120 секунд, что даёт «2 минутаы», а не «2 минуты». Заменено на полноценную функцию склонения по правилам русского числительного (1/21/31 → «минута», 2-4/22-24 → «минуты», остальное, включая исключение 11-14, → «минут»).</li>
+    </ul>
+
+    <h4>📋 Расследовано и оставлено как есть (архитектурная находка/продуктовое решение подтверждено)</h4>
+    <ul>
+      <li><strong>Юнит 7 — <code>uniqueVotes</code> смешивает две семантики ключа.</strong> Прослежены все текущие вызовы <code>addVote</code>/<code>addNomination</code> (<code>buttons/voting.ts</code>, <code>selects/manage-select.ts</code>, <code>table-lifecycle/voting.ts</code> — <code>selects/nomination-revive.ts</code> тоже вызывал их на момент этой находки, но удалён в третьем раунде как полностью недостижимый файл) — все всегда передают <code>roundNumber</code>. Смешение двух форм дедупликации возможно только при наличии в истории голосов настоящих пре-миграционных записей с <code>NULL round_number</code> — состояние живых данных, не воспроизводимое текущим кодом для стола, начатого после появления этой фичи. Подтверждено как недостижимо на практике, не тронуто — правка рискует изменить исторические результаты голосования для старых данных.</li>
+      <li><strong>Юнит 10/12 — <code>game-events.ts</code>/<code>technical-errors.ts</code> «тонкие обёртки без явной ценности».</strong> Прочитаны оба файла — минимальные, по одному методу-делегату на <code>runtimeStore</code>, последовательны с остальными репозиториями и с задокументированной в CLAUDE.md двухконвенционной моделью кэширования. Именно они — тот шов, который делает возможным DI-тестирование (<code>__setRuntimeStoreForTests</code>) для каждого вызывающего места. Схлопывание слоя не выполнено — непропорционально большой рефакторинг ради находки, которую сам аудит называет «архитектурной придиркой, не багом».</li>
+      <li><strong>Юнит 12 — намеренность архитектуры <code>database.ts</code>.</strong> Подтверждено grep'ом: 22 файла импортируют из <code>database.ts</code>, 30 упоминают <code>TableRecord</code>/<code>PlayerRecord</code>. Вынесение канонических типов в <code>storage/contracts.ts</code> потребовало бы правки всех импортёров — поверхность признана слишком большой для этой сессии. Оставлено как открытое продуктовое/архитектурное решение, требующее отдельной сессии, а не автономного фикса.</li>
+    </ul>
+
+    <p class="just" style="margin-top:16px;"><strong>Всё ещё открыто, без изменений:</strong> тот же список продуктовых решений, что и после первого раунда — захардкоженные ID эмодзи (<code>emojis.ts</code>, значения ID, не структура <code>roleIcon</code> — та уже исправлена выше), колода ровно на 10 игроков (<code>game/roles.ts</code>), позиционный SQL и <code>any</code>-типизация row-mapping в <code>postgres-store.ts</code>, кэши репозиториев без TTL. Detached-таймеры при старте игры закрыты полноценной отменой в постаудитной сессии — см. юнит 5. Плюс живой плейтест на реальном сервере — по-прежнему единственный пункт, не закрываемый правками кода.</p>
+  </div>
+</section>
+
+<section id="changelog3">
+  <h2>Третий раунд: ручной обход по модулям<span class="path">Коммит <code>c6400d0</code> — впервые не read-only аудит, а хендс-он ревью: 9 модулей пройдены по одному (game/*, infrastructure/*+security, services/*, presentation/buttons+selects, UI-билдеры, storage/*+repositories/*, config/database, test/*, index.ts), баги фиксились по ходу, а не просто документировались. Полный <code>npm run check</code> зелёный на каждом шаге, 297 → 319 тестов</span></h2>
+  <div class="changelog">
+    <h4>🔴 Реальные баги, найденные и исправленные (Игровая логика / Расширяемость)</h4>
+    <ul>
+      <li><strong>Юнит 3 — guard на возврат игрока в игру не был подключён.</strong> <code>game/guards.ts</code>'s <code>validateGameAction(table, player, "revive")</code> полностью реализован и покрыт тестами (блокирует возврат игрока, пока стол на паузе или не запущен), но реальный обработчик — <code>manage-select.ts</code>'s ветка <code>revive</code> — никогда его не вызывал, уходя сразу в <code>playerRepository.restore(...)</code>. На практике хост мог вернуть игрока в игру даже во время паузы. Найдено при отдельном ревью <code>game/*</code> (сам движок не виноват — guard существовал и был верным, просто не подключён на вызывающей стороне), исправлено в <code>manage-select.ts</code> тем же паттерном, что и соседние ветки (<code>eliminate</code>/<code>nominate</code>).</li>
+      <li><strong>Юнит 3 — у <code>select-handler.ts</code> не было верхнеуровневого try/catch.</strong> В отличие от <code>button-handler.ts</code>, диспетчер select-меню ничего не перехватывал — необработанное исключение в любом обработчике (<code>manage-extra.ts</code>, <code>night-actions.ts</code>, <code>service-menus.ts</code> и др.) оставляло уже подтверждённое (<code>deferUpdate()</code>) взаимодействие «висящим» навсегда, без сообщения игроку и без обработки гонок 10062/10008. Исправлено по образцу <code>button-handler.ts</code>.</li>
+      <li><strong>Юнит 2 — два обработчика были единственными без лока <code>tableActionCoordinator</code>.</strong> <code>undo-actions.ts</code>'s <code>confirm-last-undo:</code>/<code>night-undo:</code> и <code>table-actions.ts</code>'s <code>table:delete:</code> — единственные мутирующие состояние ветки во всём слое presentation, ни разу не бравшие лок, при том что каждая соседняя ветка в тех же файлах его берёт. Двойной клик мог дважды применить откат или запустить параллельное удаление стола. Исправлено.</li>
+      <li><strong>Юнит 3 — те же два необнаруженных пробела нашлись повторно в <code>service-menus.ts</code>.</strong> <code>service-test-select</code> и <code>service-delete-select</code> вызывали <code>deleteTableResources</code>/деструктивные операции без единого лока — притом что <code>service-delete-select</code> ведёт к тому же <code>deleteTableResources</code>, что и уже залоченная кнопка хоста <code>table:delete:</code>. Хост и штатный сотрудник могли одновременно удалять один и тот же стол. Исправлено — оба теперь используют тот же ключ лока <code>"delete"</code>, что и <code>table:delete:</code>, делая все три точки входа взаимоисключающими.</li>
+      <li><strong>Юнит 4 — незакрытый маркер жирного текста.</strong> <code>management.ts</code>'s поле «ИГРА» открывало <code>**</code> перед значением «Состояние», но не закрывало — рендерилось игрокам как сломанный Markdown. Исправлено.</li>
+      <li><strong>Юнит 9 — <code>migrate-to-postgres.ts</code> не мигрировал настройки гильдии и не прогонял схемные миграции.</strong> Одноразовый скрипт lowdb→postgres никогда не переносил <code>db.settings</code> (роль ведущего, длительность голосования, тестовый режим) и <code>db.technicalErrors</code>, и не вызывал <code>store.runMigrations()</code> перед записью — в отличие от боевого пути (<code>runtime-store.ts</code>). Запуск скрипта на реальном развёртывании тихо стёр бы настройки каждой гильдии и оставил бы базу без колонок, добавленных только через миграции. Исправлено — теперь зеркалирует боевую инициализацию.</li>
+      <li><strong>Юнит 1 — рестарт мог тихо оборвать восстановление всех столов после первого сбоя.</strong> <code>index.ts</code>'s цикл восстановления в <code>clientReady</code> не был защищён от исключения, вылетевшего за пределы уже обёрнутых шагов одного стола, — такое исключение прерывало восстановление вообще всех последующих столов при этом рестарте. Вынесено в отдельную <code>restoreTable()</code> с собственным try/catch на каждый стол.</li>
+      <li><strong>Юнит 1 — инлайновый флоу настроек сервера не обрабатывал ошибки вовсе.</strong> Обработчики <code>service-settings-modal</code> и <code>service-settings-host-role</code> в <code>index.ts</code> — единственные во всём приложении interaction-пути без try/catch. Исправлено по тому же паттерну, что везде (10062/10008 глушатся, остальное логируется и отвечается пользователю).</li>
+    </ul>
+
+    <h4>🧹 Мёртвый код удалён</h4>
+    <ul>
+      <li><strong>Юнит 3 — <code>presentation/selects/nomination-revive.ts</code> полностью недостижим.</strong> Подтверждено grep'ом по всему <code>src/</code>: customId'ы <code>revive:</code>/<code>nominate:</code> нигде не производятся — вся живая функциональность уже идёт через <code>manage-select:revive:</code>/<code>manage-select:nominate:</code>. Файл, его тест и регистрация в <code>select-handler.ts</code> удалены.</li>
+    </ul>
+
+    <h4>🔧 Полу-подключённая функциональность завершена</h4>
+    <ul>
+      <li><strong>Юнит 4 — кнопки служебной панели «Статистика»/«Ошибки»/«Удалить» никогда не показывались.</strong> <code>service-panel-actions.ts</code>'s ветки <code>stats</code>/<code>errors</code>/<code>delete</code> (и цепочка <code>service-menus.ts</code>'s <code>service-delete-select</code>) были полностью реализованы, с проверкой прав хоста и принадлежности гильдии — но <code>service-panel.ts</code>'s <code>servicePanelComponents()</code> никогда не строила для них кнопки. Добавлены <code>service:stats</code>/<code>service:errors</code>/<code>service:delete</code> в панель.</li>
+    </ul>
+
+    <h4>🏗️ Структурный рефакторинг: <code>withLock</code> вместо ручного <code>tryAcquire</code>/<code>release</code></h4>
+    <ul>
+      <li><strong>Юнит 2/8 — «нет структурной защиты от забытого лока» закрыто конструктивно, а не декларативно.</strong> Расследование показало: во всех 22 существующих точках вызова <code>tryAcquire</code> учёт флага <code>completed</code> был корректен (баг раунда 1 — жёстко закодированный булев в <code>release()</code> — не повторился ни разу). Реальный повторяющийся баг — <em>новая</em> ветка, скопированная с соседней, но забывшая взять лок вовсе (это и есть 4 случая выше). Введён <code>withLock(tableId, action, onBusy, fn)</code> (<code>table-action-coordinator.ts</code>) — <code>fn</code> получает колбэк <code>markCompleted()</code> вместо того, чтобы вызывающий код вручную заводил <code>let xCompleted = false</code>. Все 22 существующие точки вызова переведены на <code>withLock</code>, плюс 2 новых лока в <code>service-menus.ts</code> — теперь забыть лок означает вручную обойти обёртку, а не просто не скопировать шаблон. Не добавлено новых зависимостей.</li>
+    </ul>
+
+    <p class="just" style="margin-top:16px;"><strong>Всё ещё открыто, без изменений:</strong> тот же список продуктовых решений (эмодзи-ID, колода на 10 игроков, positional SQL/<code>any</code> в <code>postgres-store.ts</code>, кэши без TTL, <code>database.ts</code> type/impl mixing, detached-таймеры), плюс живой плейтест на реальном сервере. Новое, найденное этим раундом и оставленное как продуктовый вопрос, не баг: O(n)-сканирование в <code>voiceStateUpdate</code> не считает переключение канала внутри гильдии «уходом» из игрового канала (только полный выход), и rate limiter не покрывает modal/role-select взаимодействия — оба low-impact и требуют решения, не автономного фикса.</p>
+  </div>
+</section>
+
+<section id="changelog4">
+  <h2>Четвёртый раунд: high-effort ре-аудит после сессии живого плейтеста<span class="path">8 параллельных finder-агентов (correctness × 3, reuse/simplification, efficiency/altitude, conventions vs CLAUDE.md) по всей кодовой базе, 1-vote verify с уклоном на recall — 10 находок, все исправлены. Полный <code>npm run check</code> зелёный, 383 → 386 тестов</span></h2>
+  <div class="changelog">
+    <h4>🔴 Реальные баги, найденные и исправленные (корректность)</h4>
+    <ul>
+      <li><strong>Лок голосования протекал навсегда при любом брошенном исключении.</strong> <code>voting.ts</code>'s <code>runVotingSequence</code> добавлял <code>tableId</code> в <code>activeVotingRuns</code>, но снимал его только в трёх явных <code>return</code>-точках — без <code>try/finally</code>. Брошенное исключение внутри цикла (транзиентный сбой Discord API, изменение прав посреди раунда) навсегда оставляло стол «занятым»: каждый следующий клик «Голосовать» тихо ничего не делал, без единой ошибки хосту, до перезапуска процесса. Обёрнуто в <code>try/finally</code>.</li>
+      <li><strong>Провал провижининга отдельной Mafia-гильдии не откатывал уже назначенные роли/места/ники.</strong> <code>startTable()</code> назначает роли и переименовывает игроков в номера мест <em>до</em> вызова <code>provisionMafiaGuildForStart()</code>. При его падении (боту не хватает прав на Mafia-гильдии — документированный реальный сценарий) стол откатывался в статус «регистрация», но ники и назначенные места/роли в БД оставались от прерванной попытки. Добавлен откат никнеймов на исходные при неудаче — повторный успешный запуск переустанавливает поля роли/места сам по себе.</li>
+      <li><strong>Пропущенный раунд голосования (0 секунд) не сохранял очистку в БД.</strong> При <code>votingSeconds &lt;= 0</code> код чистил <code>currentVoteCandidateId</code>/<code>voteDeadlineAt</code> только на закэшированном объекте стола в памяти, не вызывая <code>setStatus</code>/<code>update</code> — рестарт процесса между этим и следующим сохранением приводил к резюмированию голосования по кандидату, чей раунд должен был быть пропущен. Добавлен <code>setStatus</code>.</li>
+      <li><strong>Postgres/LowDB расходились в поведении записи <code>guild_seq</code>.</strong> <code>postgres-store.ts</code>'s <code>updateTable()</code> не включал колонку <code>guild_seq</code> в <code>UPDATE</code> (значение неизменяемо после создания), тогда как LowDB-драйвер копирует поле целиком через <code>Object.assign</code> при каждом <code>update()</code>. Латентный баг: будущий вызов <code>update()</code> с объектом без <code>guildSeq</code> тихо обнулил бы косметический номер стола под LowDB, но не под Postgres. Колонка добавлена в Postgres-<code>UPDATE</code> для паритета.</li>
+      <li><strong>Проверка прав на старт игры сравнивала <code>hostId</code> напрямую, в обход <code>isTableHostInGuild</code>.</strong> Прямое нарушение правила из CLAUDE.md («используйте эту функцию, а не сравнение по <code>hostId</code>, в любом обработчике, авторизующем действие над столом»). Сегодня не эксплуатируется (единственный вызывающий уже проверяет <code>guildId</code> до диспетчеризации), но это защита в глубину, полагающаяся на один текущий вызывающий код — будущая точка входа без того же апстрим-чека вернула бы cross-guild уязвимость, которую <code>isTableHostInGuild</code> и был написан закрыть. Переведено на <code>isTableHostInGuild</code>.</li>
+      <li><strong>Мёртвая, но воспроизводящая старый баг ветка сброса ночного таймера.</strong> Второй, недостижимый сейчас обработчик <code>manage:night-reset:</code> в <code>manage-panel.ts</code> мутировал <code>table.nightDeadlineAt</code>, но никогда не вызывал <code>tableRepository.setStatus</code> — тот самый баг «сброс живёт только в памяти», уже найденный и закрытый однажды в живом пути <code>manage-extra.ts</code>. Если эта ветка когда-нибудь получит реальную кнопку, баг вернулся бы молча. Добавлен <code>setStatus</code>.</li>
+      <li><strong><code>deleteTableChannels</code> искал канал мафии не на той гильдии.</strong> Когда настроена отдельная Mafia-гильдия, <code>table.mafiaChannelId</code> живёт там, а не на основной гильдии — фетч всегда возвращал 404, тихо проглатываемый как «уже удалено», маскируя реальную ошибку удаления на правильной гильдии (её делает отдельный <code>cleanupMafiaGuildResources</code>). Убран из цикла удаления, когда <code>mafiaGuildId</code> задан.</li>
+    </ul>
+
+    <h4>🧹 Дублирование и архитектурная глубина</h4>
+    <ul>
+      <li><strong>Overwrite прав бота на создаваемом канале дублировался в 4 местах с разошедшимся набором прав.</strong> <code>provisioning.ts</code> (×2), <code>mafia-guild-service.ts</code>, <code>game-result.ts</code> — от 3 до 5 разрешений в каждом, без единой причины разницы (органический дрейф, не осознанное решение), при том что канонический repair-путь <code>ensureBotChannelAccess</code> уже существовал. Введена <code>botChannelCreateOverwrite(extra?)</code> (<code>permissions.ts</code>) — общий набор + именованное исключение для Mafia-гильдии (<code>ManageChannels</code> для создания категории).</li>
+      <li><strong>Косметический номер стола (<code>guildSeq ?? id</code>) дублировался инлайном в 7 местах.</strong> Каждое место отображения номера стола хосту/игрокам независимо писало один и тот же fallback — риск показать <code>undefined</code> для стола, созданного до миграции <code>guildSeq</code>, если новое место забудет скопировать паттерн. Введена <code>displayTableId(table)</code> (<code>presentation/formatting.ts</code>), применена во всех 7 местах.</li>
+    </ul>
+
+    <h4>⚡ Эффективность</h4>
+    <ul>
+      <li><strong>Отправка ночных панелей (Мафия/Шериф/Доктор) шла тремя последовательными round-trip'ами вместо параллельных.</strong> Каждая из трёх отправок независима (свой канал/DM, свежий отсчёт времени перед каждой) — последовательное исполнение добавляет 300мс–1с+ суммарной задержки перед тем, как последний адресат (часто Доктор) увидит свою панель, съедая часть того самого 60-секундного окна, из-за которого этот код уже один раз чинили (см. CLAUDE.md). Оба места (<code>night.ts</code>'s <code>restoreNightPanel</code>, <code>manage-group.ts</code>'s <code>openNightActionPanels</code>) переведены на <code>Promise.all</code>.</li>
+    </ul>
+
+    <p class="just" style="margin-top:16px;"><strong>Верификация:</strong> два самых серьёзных кандидата (протекающий лок голосования, обход <code>isTableHostInGuild</code>) проверены прямым чтением кода и цепочки вызовов перед фиксом, а не приняты со слов finder-агента — авторизационная находка была смягчена (<code>PLAUSIBLE</code>, не эксплуатируется сегодня) именно этой проверкой, но всё равно исправлена как структурная защита в глубину. Ничего не отклонено как ложное срабатывание из 10 отобранных находок.</p>
+  </div>
+</section>
+
+<section id="summary">
+  <h2>Сводная таблица по модулям</h2>
+  <p class="just">Шкала 1–10: <span class="badge s-bad">1–4</span> <span class="badge s-mid">5–7</span> <span class="badge s-good">8–10</span>. Уровень кода — интегральная оценка стиля и зрелости инженерных решений в модуле, не сводится напрямую к трём числовым баллам.</p>
+  <table class="summary">
+    <thead>
+      <tr><th>Модуль</th><th>Игровая логика</th><th>Расширяемость</th><th>Коммерциализация</th><th>Уровень кода</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="mod"><a href="#u1">src/index.ts + runtime-state.ts</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u2">presentation/buttons/*</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u3">presentation/selects/*</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u4">presentation/* (UI-билдеры)</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">7</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u5">services/table-lifecycle/*</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u6">services/{mafia-guild,night,table,voting}-service.ts</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="badge s-good">7</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u7">game/* (движок правил)</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-na">н/д</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u8">infrastructure/*</a></td><td><span class="badge s-na">н/д</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u11">security/authorization.ts</a></td><td><span class="badge s-na">н/д</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u12">config.ts / database.ts / commands.ts</a></td><td><span class="badge s-na">н/д</span></td><td><span class="badge s-good">8</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u9">storage/*</a></td><td><span class="badge s-good">8</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u10">repositories/*</a></td><td><span class="badge s-good">8</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u13">test/* (352 тестов)</a></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">9</span></td><td><span class="badge s-good">8</span></td><td><span class="lvl lvl-pro">Профессиональный</span></td></tr>
+      <tr><td class="mod"><a href="#u14">activity/, activity-react/</a></td><td colspan="4"><span class="unc">вне объёма ревью</span> — см. раздел ниже</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- UNIT 1 -->
+<section id="u1">
+  <h2>1. Точка входа и разделяемое состояние<span class="path">src/index.ts · src/infrastructure/runtime-state.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Второй раунд: типизированная абстракция <code>registerTableScopedCleanup()</code>/<code>clearTableScopedState()</code> закрыла находку «конвенция не защищена типами». Третий раунд: реальный баг в цикле восстановления столов на рестарте исправлен (одно исключение больше не обрывает восстановление всех последующих столов), инлайновый флоу настроек получил try/catch, <code>tableCreationLocks</code> и три Map, добавленные позже, добавлены в очистку <code>shutdown()</code>. См. «Третий раунд».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Постаудитная сессия: обе оставшиеся находки юнита закрыты — O(n)/DB-round-trip на голосовое событие устранён самовосстанавливающимся индексом, инлайновый флоу настроек вынесен в <code>presentation/settings-handler.ts</code>. Коммерциализация поднята до 8.</p>
+  <p class="just"><strong>Обоснование уровня:</strong> <code>clientReady</code> (index.ts:50-112) выполняет полноценную проверку целостности при рестарте (<code>validateStoredTable</code>, проверка существования 7 Discord-ресурсов) и уведомляет хоста об ошибке восстановления, а не просто пишет в консоль — так не делает любительский код.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Периодическая зачистка кэша репозиториев</strong> — <code>pruneRepositoryCaches()</code> (index.ts:43-48) запускается один раз при старте и затем каждые 30 минут как явно задокументированная защитная сетка поверх основного пути очистки, а не единственная линия защиты.</li>
+    <li><strong>Полный shutdown-хук</strong> — <code>shutdown()</code> (index.ts:172-186) явно очищает каждую runtime-структуру (Map/Set) и <code>tableActionCoordinator</code> перед <code>client.destroy()</code>, а не просто вызывает <code>process.exit</code>.</li>
+    <li><strong>Задокументированная конвенция роста состояния</strong> — <code>runtime-state.ts</code> сгруппирован в 6 поименованных секций с явным правилом в шапке файла: любая новая таблично-скоупнутая Map обязана попасть в <code>deleteTableResources</code>, иначе будет утечка. Это реальная, а не декларативная конвенция.</li>
+    <li><strong>Rate limiting перед диспетчеризацией</strong> — <code>interactionCreate</code> (index.ts:114-170) применяет rate limit до вызова любого обработчика и глотает ошибку неудачного ответа (<code>.catch(() =&gt; undefined)</code>) — не упадёт на протухшем interaction.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Конвенция не защищена типами.</strong> <s><code>runtime-state.ts</code> остаётся плоским набором ~10 независимых глобальных Map/Set без общей абстракции жизненного цикла (например, <code>registerTableScopedState()</code>). Правило из шапки файла соблюдается только дисциплиной и код-ревью, не компилятором и не рантайм-проверкой.</s> Добавлены <code>registerTableScopedCleanup()</code>/<code>clearTableScopedState()</code> — каждая Map/Set регистрирует свою очистку рядом с объявлением. Попутно найдена и закрыта утечка <code>voiceWaitRuns</code>.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>O(n)-сканирование на каждое голосовое событие.</strong> <s><code>voiceStateUpdate</code> делал полный <code>tableRepository.activeAsync()</code> + <code>.find()</code> на каждое голосовое событие в каждой гильдии — приемлемо при текущем масштабе, но без индексированного поиска нагруженное мультигильдийное развёртывание делало бы O(n) работы (реальный, не только in-memory, поход в Postgres — <code>activeAsync()</code> полностью обходит кэш <code>tableRepository</code>) на каждое событие.</s> Расследовано глубже, чем предполагал исходный пункт: находка оказалась серьёзнее — это не просто O(n) в памяти, а безусловный round-trip в БД на каждое событие. Добавлен самовосстанавливающийся индекс <code>voiceChannelId → tableId</code> (<code>runtime-state.ts</code>'s <code>voiceChannelTableIndex</code> + <code>findRunningTableForVoiceChannel</code>): промах обращается к полному скану и заполняет индекс; попадание проверяется через уже кэшированный <code>tableRepository.get()</code> вместо похода в БД, а протухшая запись (стол завершён/удалён) сама себя чинит при следующем обращении — без хуков инвалидации в других файлах (осознанно не строился полноценный синхронный индекс, чтобы не расширять правку на <code>provisioning.ts</code>/<code>table-start.ts</code>/<code>confirm-actions.ts</code>). Подтверждено 3 тестами (промах+заполнение, попадание без полного скана, самовосстановление на протухшей записи).</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Непоследовательное расположение логики настроек.</strong> <s>Инлайновый флоу настроек (модалка + role-select) живёт прямо в <code>index.ts</code>, а не через паттерн button/select-обработчика, используемый везде остальном.</s> Вынесено в <code>presentation/settings-handler.ts</code>'s <code>handleServiceSettingsInteraction</code> — та же форма «один файл, одна область, возвращает true при обработке», что и у всех остальных обработчиков, хотя формально не регистрируется в <code>button-handler.ts</code>/<code>select-handler.ts</code> (ModalSubmit/RoleSelectMenu — не Button/StringSelectMenu, роутеры которых типизированы уже). Вызывается напрямую из <code>index.ts</code>'s <code>interactionCreate</code>, в той же позиции. Порядок ack/авторизация/сохранение не изменён. Покрыто 6 тестами.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Пропуск в shutdown-очистке.</strong> <s><code>tableCreationLocks</code> присутствовал, но не входил в список очистки <code>shutdown()</code>.</s> Добавлен вместе с тремя другими Map, появившимися после того, как список последний раз трогали (<code>activeTieRevoteRounds</code>, <code>activeEliminateAllPolls</code>, <code>voteChangeCounters</code>, <code>processingVotes</code>, <code>processingActions</code>). Косметическое исправление нулевого риска — процесс завершается сразу после.</li>
+  </ul>
+</section>
+
+<!-- UNIT 2 -->
+<section id="u2">
+  <h2>2. Кнопочные обработчики<span class="path">src/presentation/button-handler.ts · src/presentation/buttons/*.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Третий раунд: <code>undo-actions.ts</code>/<code>table-actions.ts</code> получили недостающие локи, все 22 точки вызова <code>tryAcquire</code> переведены на структурный <code>withLock</code>. См. «Третий раунд».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Постаудитная сессия: последняя открытая находка юнита закрыта — <code>game-start.ts:21-49</code>'s смешение ack/авторизации/лока/делегирования разложено на 4 именованные функции без изменения тайминга/поведения. Коммерциализация поднята до 8.</p>
+  <p class="just"><strong>Обоснование уровня:</strong> каждая мутирующая состояние ветка в <code>confirm-actions.ts</code>/<code>manage-panel.ts</code>/<code>voting.ts</code>/<code>undo-actions.ts</code> следует одному и тому же паттерну <code>tryAcquire → try {...completed=true} finally {release(completed)}</code> без единого отклонения на ~15 точках вызова — редкая для ручного кода дисциплина, и здесь она реально выдержана.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Простой роутер.</strong> <code>button-handler.ts:16-37</code> — упорядоченный список <code>handle*</code>, возвращающих <code>Promise&lt;boolean&gt;</code>, первый <code>true</code> побеждает, <code>handleTableAction</code> — явный документированный fallback. Добавление обработчика — изменение в одну строку.</li>
+    <li><strong>Честная само-документация риска.</strong> <code>handleGameStart</code> (game-start.ts:21-49) прямо признаёт свою рискованность в doc-комментарии и делегирует реальное упорядочивание шагов в сервисный слой (<code>startTable</code>) — presentation-слой здесь действительно тонкий.</li>
+    <li><strong>Корректная обработка гонок Discord API.</strong> Коды 10062 («Unknown interaction»), 10008 («Unknown message») явно перехватываются и глушатся в <code>button-handler.ts:32</code>, а не логируются как ошибки — правильная обработка неизбежной гонки таймингов Discord, а не недосмотр.</li>
+    <li><strong>Оборона в глубину.</strong> Все три ветки <code>handleConfirmAction</code> (<code>confirm-end</code>, <code>confirm-foul</code>, <code>confirm-eliminate</code>) независимо перепроверяют <code>table.hostId === interaction.user.id</code>, хотя более раннее меню уже проверило это — защита от устаревшего/подделанного customId, а не слепое доверие к UI-флоу.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Коллизия имён customId между разными обработчиками.</strong> <s><code>elimination-foul.ts</code> (select-обработчик) и <code>undo-actions.ts</code> (button-обработчик) оба реализуют префикс <code>undo-foul:</code> для совершенно разных типов взаимодействий с разной логикой.</s> Подтверждено: в <code>elimination-foul.ts</code> ветки <code>undo-foul:</code>/<code>foul:</code>/<code>eliminate:</code> были недостижимы — ни у одной не нашлось живого продюсера select-меню. Удалены; осталась только реально используемая <code>eliminate-cause:</code>.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Дорогое расширение большого меню.</strong> <s><code>manage-panel.ts:119-127</code> строит один комбинированный билдер меню для 5 разных действий через длинную вложенную цепочку тернарников — добавление 6-го действия требует правки двух параллельных тернарных цепочек.</s> Заменено одной таблицей <code>MANAGE_ACTION_CONFIG</code> — добавление действия теперь одна правка.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Оставшаяся плотность в самом рискованном обработчике.</strong> <s><code>game-start.ts</code>, несмотря на разбор на шаги в прошлых сессиях, всё ещё смешивает управление ответом на interaction, авторизацию, захват лока и делегирование в <code>startTable</code> в одной функции (game-start.ts:21-49), включая обход тайминга ответа Discord (строки 34-42).</s> Расследовано: реального бага не было — комментарий на строках 34-42 не про 3-секундное окно ack (то закрывается отдельным <code>deferReply</code> ещё до захвата лока), а про то, что <code>startTable</code> сам вызывает переданный колбэк изнутри своей последовательности, прямо перед началом доставки DM с ролями, а не после её завершения — чтобы хост увидел подтверждение запуска раньше, чем закончится рассылка. Разложено на 4 именованных функции (<code>acknowledgeInteraction</code>, <code>respondBusy</code>, <code>announceGameStarted</code>, <code>runStartSequence</code>) без изменения порядка ack → lock → авторизация → делегирование — авторизация намеренно осталась внутри залоченной секции, не вынесена наружу (это была бы наблюдаемая, а не только структурная правка). Добавлены 2 регресс-теста на сам обход (код 10062 глушится, любой другой код логируется).</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Нет структурной защиты от забытого лока.</strong> <s>Ничто не мешает добавить новый button-обработчик без копирования паттерна <code>tryAcquire</code>/<code>release</code> — дисциплина copy-paste, а не обёртка/декоратор.</s> Расследование подтвердило: этот риск был реальным, не гипотетическим — <code>undo-actions.ts</code>'s <code>confirm-last-undo:</code>/<code>night-undo:</code> и <code>table-actions.ts</code>'s <code>table:delete:</code> оказались единственными мутирующими ветками во всём слое без лока вовсе. Введён <code>withLock(tableId, action, onBusy, fn)</code> — все 22 точки вызова переведены на него; забыть лок теперь означает вручную обойти обёртку, а не просто не скопировать шаблон. См. «Третий раунд».</li>
+  </ul>
+</section>
+
+<!-- UNIT 3 -->
+<section id="u3">
+  <h2>3. Обработчики select-меню<span class="path">src/presentation/select-handler.ts · src/presentation/selects/*.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> После аудита: <code>manage-group.ts</code>'s блок переключения фаз разобран на 5 именованных шагов, лок теперь освобождается по факту успеха, мёртвые ветки <code>elimination-foul.ts</code> удалены. См. «Изменения после аудита».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Третий раунд: реальный баг с неподключённым guard'ом на возврат игрока в игру исправлен, <code>select-handler.ts</code> получил try/catch, <code>nomination-revive.ts</code> (полностью недостижимый файл) удалён, <code>service-menus.ts</code> получил недостающие локи. См. «Третий раунд».</p>
+  <p class="just"><strong>Обоснование уровня:</strong> <code>night-actions.ts</code> действительно хорошо разобран (guard-функции экспортированы и чисты, ровно по описанной в CLAUDE.md причине для юнит-тестирования), но <code>manage-group.ts</code> (105 строк, одна ветка на 21-98) — плотный, поспешно выглядящий экстракт, а не чистая декомпозиция. Смешанная зрелость внутри одного юнита — отсюда «Профессиональный», но не выше.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Единая точка обхода Discord ack-window.</strong> <code>select-handler.ts:30-41</code> централизует <code>deferUpdate()</code> и подменяет <code>interaction.update</code> на редирект в <code>editReply</code> — один задокументированный обход проблемы окна подтверждения Discord вместо дублирования в каждом обработчике.</li>
+    <li><strong>Хорошая декомпозиция самого чувствительного к конкурентности пути.</strong> <code>night-actions.ts</code> раскладывает ночные действия на 6 маленьких, отдельно тестируемых чистых функций (<code>isAllowedNightActor</code>, <code>rejectNightSubmission</code>, <code>rejectAgainstRecordedActions</code>, <code>resolveKillProgress</code>, <code>buildNightResponseComponents</code> + сам обработчик).</li>
+    <li><strong>Подтверждённое исправление мёртвой ветки.</strong> Ранее задокументированный баг с недостижимой веткой в <code>manage-select.ts</code> подтверждённо исправлен: теперь единая линейная цепочка <code>if/else if</code> (строки 30, 46, 56, 71) без дублирующегося условия <code>action === "eliminate"</code>.</li>
+    <li><strong>Последовательное применение per-actor-лока.</strong> <code>elimination-foul.ts</code> последовательно защищает конкурентность через <code>processingActions</code> с ключом <code>${action}:${tableId}:${targetId}</code>, а не блокирует весь стол — верно следует конвенции двух примитивов локов из CLAUDE.md. <span class="fixed">ПРАВКА</span> Ранее здесь также упоминался <code>nomination-revive.ts</code> — этот файл удалён в третьем раунде как полностью недостижимый (см. ниже), пример скорректирован.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Непоследовательная глубина рефакторинга.</strong> <s><code>manage-group.ts:45-98</code> — единый блок ~55 строк, обрабатывающий переходы фаз (день/ночь/голосование) с инлайновыми вызовами Discord API (правки прав, состояние мьюта, DM-ы Шерифу/Доктору в мафия-гильдию) — в отличие от <code>game-start.ts</code>, эта не менее рискованная ветка (открывает ночные панели Мафии/Шерифа/Доктора) не была разбита на именованные шаги.</s> Разобран на 5 именованных шагов (<code>applyPhaseChannelPermissions</code>, <code>buildMorningAnnouncementExtras</code>, <code>mutePlayersForPhase</code>, <code>openNightActionPanels</code>, <code>switchDayNightPhase</code>).</li>
+    <li><strong>Дублирование паттерна «три DM панели».</strong> <code>manage-group.ts</code> использует почти идентичные инлайновые вызовы <code>withRetry(...).catch(...)</code> несколько раз подряд, тогда как <code>night.ts</code>'s <code>restoreNightPanel</code> делает ту же логику один раз чисто для пути восстановления после рестарта — реальная неиспользуемая возможность переиспользовать код между живым переходом и восстановлением. <span class="unc">Не тронуто</span> — пункт пережил рефакторинг на именованные шаги (шаг остался внутри <code>switchDayNightPhase</code>/<code>openNightActionPanels</code>), сам факт дублирования с <code>night.ts</code> не устранён.</li>
+    <li><span class="fixed">ИССЛЕДОВАНО — NON-ISSUE</span> <strong>Обманчивая тестовая ветка без побочного эффекта.</strong> <s><code>service-menus.ts:44</code> — сценарий «don-miss» отвечает текстом «Симуляция выполнена: Дон промахнулся», но не меняет состояние.</s> Подтверждено: отсутствие мутации — корректная симуляция игрового исхода «промах» (<code>resolveKillDecision</code>, <code>game/engine.ts</code>: при промахе никто не погибает), а не баг.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Несогласованная дисциплина освобождения лока.</strong> <s>И <code>manage-select.ts:78</code> (<code>releaseManageSelectLock(true)</code>), и <code>manage-group.ts:97</code> (<code>releasePhaseLock(false)</code>) освобождают лок фиксированным булевым значением, а не по факту успеха конкретной ветки.</s> Оба переведены на паттерн <code>let xCompleted = false</code> → <code>true</code> перед успешным <code>return</code>, подтверждено регресс-тестами.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Guard на возврат игрока в игру существовал, но не вызывался.</strong> <code>game/guards.ts</code>'s <code>validateGameAction(table, player, "revive")</code> полностью реализован и покрыт тестами (блокирует возврат во время паузы/не-running статуса), но <code>manage-select.ts</code>'s ветка <code>revive</code> шла прямо в <code>playerRepository.restore(...)</code>, минуя guard. Реальный баг, найденный отдельным ревью <code>game/*</code> и закрытый здесь: теперь вызывает guard тем же паттерном, что <code>eliminate</code>/<code>nominate</code>.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>У <code>select-handler.ts</code> не было верхнеуровневого try/catch.</strong> В отличие от <code>button-handler.ts</code>, необработанное исключение в любом select-обработчике оставляло подтверждённое взаимодействие «висящим» без сообщения и без 10062/10008-обработки гонок. Исправлено по образцу <code>button-handler.ts</code>.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong><code>presentation/selects/nomination-revive.ts</code> оказался полностью недостижим.</strong> Подтверждено grep'ом: customId'ы <code>revive:</code>/<code>nominate:</code> нигде не производятся, вся живая функциональность идёт через <code>manage-select:*</code>. Файл, тест и регистрация в <code>select-handler.ts</code> удалены.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong><code>service-menus.ts</code>'s <code>service-test-select</code>/<code>service-delete-select</code> — тот же класс пробела в локе, что и юнит 2.</strong> Обе ветки вызывали деструктивные операции (включая <code>deleteTableResources</code>) без единого лока — <code>service-delete-select</code> ведёт к тому же ресурсу, что и уже залоченная кнопка хоста <code>table:delete:</code>, так что хост и штатный сотрудник могли одновременно удалять один стол. Исправлено — обе используют тот же ключ <code>"delete"</code>.</li>
+  </ul>
+</section>
+
+<!-- UNIT 4 -->
+<section id="u4">
+  <h2>4. UI-билдеры представления<span class="path">src/presentation/{emojis,formatting,management,night,registration,service-panel,voice-waiting,voting}.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">7</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Второй раунд: <code>roleIcon</code> привязан к <code>ROLE_METADATA</code>, склонение «минута»/«минуты» исправлено, добавлены тесты <code>voice-waiting.ts</code>/<code>service-panel.ts</code>. См. «Второй раунд исправлений».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Третий раунд: незакрытый Markdown-маркер в <code>management.ts</code> исправлен (реальный визуальный баг для игроков); кнопки «Статистика»/«Ошибки»/«Удалить» служебной панели, ранее полностью реализованные, но никогда не показанные, добавлены в <code>servicePanelComponents()</code>. См. «Третий раунд».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Постаудитная сессия: эмодзи-белый-лейбл закрыт частично — вариант (б), инженерный fallback на юникод при недоступности кастомного ID, реализован; вариант (в) (настройки на уровне гильдии) расследован и оставлен как продуктовое решение — блокирующий фактор ~45 точек вызова без <code>guildId</code> в 14 файлах. Коммерциализация поднята до 7.</p>
+  <p class="just"><strong>Обоснование уровня:</strong> модуль — набор маленьких, сфокусированных, чистых билдеров эмбедов/компонентов без единого прямого Discord API-вызова и без записи в хранилище — ровно та граница, которую предписывает CLAUDE.md для presentation-слоя.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Чистая граница слоя.</strong> Весь юнит производит эмбеды/компоненты без Discord API-вызовов (<code>.fetch</code>, <code>.send</code>) и без записи в репозитории — ровно предписанная CLAUDE.md граница presentation-слоя.</li>
+    <li><strong>Защитная дедупликация данных.</strong> <code>management.ts:16-37</code>'s <code>managementEmbed</code> отфильтровывает дублирующиеся номинации перед рендерингом (строка 22) — обрабатывает несогласованность данных грациозно, а не предполагает чистый вход.</li>
+    <li><span class="fixed">ОБНОВЛЕНО</span> <strong>Деталь i18n — было заявлено неверно, теперь исправлено по факту.</strong> <s><code>voice-waiting.ts:8</code> корректно склоняет «минута»/«минуты».</s> Исходное утверждение аудита оказалось неточным: код конкатенировал <code>"минута" + "ы"</code>, давая «2 минутаы». Заменено на полноценную функцию склонения по правилам русского числительного.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Мёртвый/бесполезный параметр.</strong> <s><code>registration.ts:5</code> — <code>registrationRow(tableId, _canStart = false)</code> принимает параметр с префиксом «неиспользуемый», но никогда не читаемый в теле функции; вызывающий код всё равно вычисляет и передаёт <code>players.length &gt;= 10</code> без эффекта.</s> Удалён вместе с бесполезным вычислением на вызывающей стороне ещё в первом раунде — это исправление уже отражено в «Изменениях после аудита», но сама запись в «Слабых сторонах» юнита 4 не была помечена как закрытая; исправлено сейчас.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Ролевая иконка не связана с реестром метаданных.</strong> <s><code>emojis.ts:15-21</code>'s <code>roleIcon</code> использует захардкоженную тернарную цепочку по литералам ролей, а не читает из реестра <code>ROLE_METADATA</code> — добавление новой роли требует ручной правки без компиляторной привязки.</s> <code>roleIcon</code> теперь <code>Record&lt;Role, string&gt;</code> — забытая иконка новой роли теперь ошибка компиляции. Значения ID эмодзи не менялись.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Отсутствие тестового покрытия у части UI-билдеров.</strong> <s><code>voice-waiting.ts</code> и <code>service-panel.ts</code> не имеют выделенных юнит-тестов.</s> Добавлены <code>test/handlers/voice-waiting.test.ts</code> (7 тестов) и <code>test/handlers/service-panel.test.ts</code> (2 теста).</li>
+    <li><span class="fixed">ЧАСТИЧНО ИСПРАВЛЕНО — вариант (б)</span> <strong>Захардкоженные ID эмодзи как блокер white-label.</strong> <code>emojis.ts:5-6</code> по-прежнему содержит те же буквальные ID кастомных эмодзи — значения намеренно не менялись. Из трёх обсуждённых направлений реализован (б): <code>resolveEmoji()</code> проверяет <code>client.emojis.cache.has(id)</code> (синхронная, уже заполненная проверка, не сетевой запрос) и подставляет юникод-эмодзи, если бот физически не видит кастомный ID — деградация вместо тихой поломки, без единой настройки. Проверка привязана к <code>client.readyAt</code>, а не только к наличию <code>emojis.cache</code>: свежесозданный, ещё не залогиненный клиент уже имеет пустую коллекцию `emojis.cache`, что неотличимо от «эмодзи реально отсутствует» без этого гейта — без него защита срабатывала бы всегда до входа бота в сеть (поймано регресс-тестами при первом прогоне). Заодно устранены 2 дублирующие переизобретения <code>seatEmoji</code>'s логики (<code>game-result.ts</code>, <code>role-delivery.ts</code>) и один прямой обход реестра (<code>registration.ts</code>'s <code>GAME_EMOJIS.priority</code> → новая <code>priorityEmoji()</code>) — теперь вообще ни один вызывающий код не читает <code>GAME_EMOJIS</code> напрямую, каждый путь проходит через safety net. Вариант (в) (настройки на уровне гильдии) расследован отдельно и оставлен как продуктовое решение — см. журнал: блокирующий фактор — ~45 точек вызова в 14 файлах без <code>guildId</code> в области видимости, полноценная фича, не мелкий фикс.</li>
+  </ul>
+</section>
+
+<!-- UNIT 5 -->
+<section id="u5">
+  <h2>5. Жизненный цикл стола<span class="path">src/services/table-lifecycle/*.ts (+ barrel)</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> После аудита: DB round-trip'ы в голосовании устранены кэшированием по счётчику изменений, <code>game-result.ts</code> и <code>deleteTableResources</code> разобраны на именованные шаги, реализовано переголосование при ничьей. См. «Изменения после аудита». Найден и исправлен критический баг (невозможность голосовать со второго дня) и два бага обрыва переголосования, оба введённые в процессе доработки этой сессии.</p>
+  <p class="just"><span class="fixed">ИСПРАВЛЕНО</span> Постаудитная сессия: <code>role-delivery.ts</code>'s 55-секундный detached-цикл подтверждения роли (и, в юните 6, <code>mafia-guild-service.ts</code>'s <code>waitForMafiaMember</code>) теперь отменяются мгновенно через <code>AbortController</code> вместо периодической проверки — <code>runtime-state.ts</code>'s новый <code>startupTimerControllers</code>-реестр подключён к тому же <code>registerTableScopedCleanup()</code>, что и остальное table-scoped состояние, так что <code>deleteTableResources</code> обрывает оба цикла в момент удаления стола, а не на следующем тике.</p>
+  <p class="just"><strong>Обоснование уровня:</strong> самый документированный юнит кодовой базы — практически каждая нетривиальная функция снабжена doc-комментарием, объясняющим «почему», а не только «что» (напр. <code>voice-readiness.ts:33-41</code> объясняет, почему используется колбэк вместо прямого импорта <code>startTable</code>, во избежание циклического импорта).</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Подтверждённое исправление молчаливого сбоя удаления.</strong> <code>provisioning.ts:120-124,127-131</code> теперь различают «уже удалено» (коды Discord 10003/10011) от любого другого сбоя fetch, логируя последний через <code>logTechnicalError</code> — реально подтверждённое исправление ранее задокументированного бага.</li>
+    <li><strong>Подтверждённое исправление атрибуции убийства Дону.</strong> <code>game-result.ts:72-78</code>'s <code>nightKillerFor</code> находит всех записанных убийц жертвы и предпочитает Дона только когда он реально среди них (<code>killers.find(isDon) ?? killers[0]</code>), не захардкожено — совпадает с заявленным исправлением.</li>
+    <li><strong>Общая единая точка входа для старта стола.</strong> <code>table-start.ts</code>'s <code>startTable</code> (строки 110-128) — единая точка входа и для ручной кнопки «Старт», и для автоматического старта по готовности голосового канала, с явно задокументированным разделением ответственности за лок — избегает ранее описанного «синтетического ButtonInteraction-хака».</li>
+    <li><strong>Симметричные операции доступа.</strong> <code>permissions.ts:52-65,74-91</code> (<code>revokeEliminatedPlayerAccess</code>/<code>restoreEliminatedPlayerAccess</code>) реально симметричны, обе обрабатывают текстовый/голосовой/мафия-канал доступ идентично в обратном порядке.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Частые DB round-trip'ы в голосовании.</strong> <s><code>voting.ts</code>'s <code>runCandidateVotingRound</code> заново запрашивает <code>gameEventRepository.getVotes</code> на каждом 1-секундном тике для каждого кандидата — под Postgres с реальной сетевой задержкой это самый «болтливый» к БД путь в боте.</s> Добавлен счётчик изменений (<code>voteChangeCounters</code>) — тики перечитывают БД только когда кто-то реально проголосовал с прошлого тика; заодно устранён дубль запроса на кандидата внутри <code>runTieRevoteRound</code>'s <code>tally()</code>. Подтверждено perf-тестами, считающими число вызовов <code>getVotes</code>.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Непоследовательная глубина рефакторинга: game-result.</strong> <s><code>game-result.ts</code>'s <code>publishGameResult</code> — единая функция на 95 строк без внутренней декомпозиции.</s> Разобрана на 7 именованных шагов.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Неотменяемые detached-таймеры.</strong> <s><code>mafia-guild-service.ts</code>'s <code>waitForMafiaMember</code> и <code>role-delivery.ts</code>'s собственный 55-секундный detached-цикл подтверждения DM — два независимых неawait'нутых <code>setTimeout</code>-цикла, способных работать одновременно на игрока при старте игры, ни один не отменяем при удалении стола посреди старта.</s> Первая версия фикса (проверка <code>tableRepository.get(tableId)</code> на каждом тике) закрывала только запоздалое сообщение, но не саму задержку реакции и не была настоящей отменой. Доведено до полноценного решения: <code>runtime-state.ts</code> получил <code>startupTimerControllers</code> — реестр <code>AbortController</code> per-tableId, зарегистрированный через уже существующий <code>registerTableScopedCleanup()</code>, так что <code>deleteTableResources</code> (единственная точка, откуда стол вообще удаляется — подтверждено grep'ом) отменяет оба цикла мгновенно, а не на следующем тике. <code>abortableSleep()</code> заменяет голый <code>setTimeout</code>-<code>Promise</code>, разрешаясь сразу при отмене вместо того, чтобы дожидаться конца текущего 5-секундного ожидания. Регресс-тесты подтверждают мгновенность (0 дополнительных тиков нужно, в отличие от поллинг-версии) — включая тест, впервые в кодовой базе намеренно позволяющий DM подтверждения роли <em>успешно</em> отправиться (см. CLAUDE.md-описанную ловушку detached-таймера), плюс прямые тесты на сам реестр (<code>registerStartupTimer</code>/<code>abortableSleep</code>) в <code>test/infrastructure/runtime-state.test.ts</code>.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Крупная неразбитая функция удаления.</strong> <s><code>provisioning.ts</code>'s <code>deleteTableResources</code> — единая функция на 73 строки без внутренней декомпозиции шагов.</s> Разобрана на 5 именованных шагов.</li>
+    <li><strong>[Новое] Обрыв переголосования мог слать сообщения в удалённый канал — найдено и исправлено в этой же сессии.</strong> При реализации переголосования (<code>runTieRevoteRound</code>, <code>runEliminateAllPoll</code>) обнаружено: при обрыве (хост поставил паузу/удалил стол) функции продолжали считать и объявлять итог, в отличие от <code>runCandidateVotingRound</code>. Исправлено по тому же паттерну; попутно найден и исправлен баг порядка операций (<code>activeEliminateAllPolls.delete</code> перед <code>tally()</code>), введённый при самом исправлении.</li>
+  </ul>
+</section>
+
+<!-- UNIT 6 -->
+<section id="u6">
+  <h2>6. Игровые сервисы<span class="path">src/services/{mafia-guild-service,night-service,table-service,voting-service}.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">7</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Неявная обработка ничьей закрыта полноценным переголосованием (см. «Изменения после аудита»); эскалация при исчерпании ретраев мафия-канала обсуждена и оставлена как есть по решению автора.</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Постаудитная сессия: хрупкий тайминг <code>waitForMafiaMember</code> задокументирован именованными константами и закреплён регресс-тестом — не баг, но фрагильность для мейнтейнеров закрыта. Коммерциализация поднята до 7.</p>
+  <p class="just"><strong>Обоснование уровня:</strong> <code>night-service.ts</code> и <code>voting-service.ts</code> — чистые функции без Discord/БД-вызовов, но <code>mafia-guild-service.ts</code> несёт самую рискованную по таймингам, не проверенную непосредственно в проде логику ретраев во всём боте.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Чистая доменная логика.</strong> <code>night-service.ts</code> и <code>voting-service.ts</code> — обе чистые функции (данные на входе, сводки на выходе); <code>resolveNightOutcome</code> (night-service.ts:26-36) чётко разделяет «killDecision не принято», «цель уже устранена иным путём (в ожидании)» и «вылечена (защищена)» на отдельные статусы, а не сворачивает их в один.</li>
+    <li><strong>Явная обработка повторной попытки старта.</strong> <code>mafia-guild-service.ts:68-73</code> корректно повторно выдаёт доступ к уже существующему мафия-каналу на каждой попытке старта (не только при первом создании) — явно обрабатывает случай ретрая после частичного сбоя.</li>
+    <li><strong>Задокументированная причина fallback-пути.</strong> <code>mafia-guild-service.ts:92-97</code> явно комментирует, почему <code>grantMafiaRoomAccess</code> может провалиться (ошибка Discord 10009 Unknown Overwrite для пользователя, ещё не вступившего в гильдию), и откатывается на путь приглашения-и-ретрая (<code>waitForMafiaMember</code>).</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Хрупкая, тайминг-чувствительная логика ретрая.</strong> <s>Подтверждено прочтением кода: <code>waitForMafiaMember</code> (mafia-guild-service.ts:28-43) — реальный, критичный для продакшена цикл на 60 секунд/12 попыток с тонким таймингом (первая попытка выполняется вызывающим кодом синхронно ещё до вызова <code>waitForMafiaMember</code>, затем собственная <code>attempt=0</code> срабатывает до первого <code>setTimeout</code>) — хрупкая логика для любого, кто изменит её без записки из CLAUDE.md под рукой.</s> Расследовано: бага нет — 60-секундный итог намеренно равен собственному <code>maxAge</code> приглашения на сервер мафии. Вынесены именованные константы <code>MAX_JOIN_RETRIES</code>/<code>RETRY_INTERVAL_MS</code>/<code>INVITE_VALIDITY_MS</code> (ранее три отдельных литерала — 12, 5_000 и дважды 60), точная последовательность попыток задокументирована прямо на функции, добавлен регресс-тест, закрепляющий инвариант (13 попыток всего, 12 тиков до отказа, первые две попытки до единого тика) — правка ломает тест, а не тихо расходится с окном действия приглашения.</li>
+    <li><span class="unc">РЕШЕНО (без правки кода)</span> <strong>Отсутствие эскалации при полном исчерпании ретраев.</strong> Если все 12 попыток проваливаются (mafia-guild-service.ts:36-42), сбой логируется только предупреждающим эмбедом в канал логов стола. Обсуждено с автором: логирование в канал логов признано достаточным уведомлением; при неудаче хост вручную перезапускает стол с новым посевом и сам решает судьбу игрока. Код не менялся, риск принят осознанно.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Неявная обработка ничьей в голосовании.</strong> <s><code>voting-service.ts</code>'s <code>summarizeVoting</code> вычисляет <code>leader</code> строгим сравнением — при ничьей оба кандидата получают <code>leader: true</code>, тайбрейк неявно определяется порядком сортировки, а не преподносится хосту как реальная ничья.</s> Реализовано полноценное переголосование (<code>runTieRevoteRound</code>) с эскалацией «поднять всех» при повторной ничье (<code>runEliminateAllPoll</code>) и house-rule исключением для финальной четвёрки — см. «Изменения после аудита».</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Нет прямого теста самой хрупкой части.</strong> <s>Нет выделенного тестового файла именно для <code>grantMafiaRoomAccess</code> — проверяется только косвенно.</s> Функция экспортирована и покрыта 3 прямыми тестами: успешный путь, игрок ещё не вступил в гильдию, проглатывание ошибки 10009 Unknown Overwrite.</li>
+  </ul>
+</section>
+
+<!-- UNIT 7 -->
+<section id="u7">
+  <h2>7. Движок правил игры<span class="path">src/game/{roles,engine,phases,guards,integrity,statistics,readiness,registration}.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-na">н/д</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Второй раунд: <code>Role</code> теперь выводится из именованных констант <code>ROLE_IDS</code> вместо инлайн-юниона литералов; <code>uniqueVotes</code> расследован — подтверждено недостижимо на практике. См. «Второй раунд исправлений».</p>
+  <p class="just"><strong>Обоснование уровня:</strong> модуль полностью свободен от импортов Discord/хранилища (подтверждено прямым чтением всех 8 файлов), состоит из маленьких чистых функций с явными типами результата и содержательными русскоязычными сообщениями об ошибках — CLAUDE.md прямо называет этот модуль «самой чистой частью кодовой базы», и это подтверждается кодом. Оценка «Коммерциализация» помечена н/д — эти операционные критерии (обработка ошибок инфраструктуры, безопасность транспорта, масштабируемость, мультитенантность) не применимы к чистым доменным функциям без побочных эффектов.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Единый реестр метаданных ролей.</strong> <code>roles.ts</code>'s <code>ROLE_METADATA</code> (строки 27-33) — таблица «команда / видимость мафия-канала / ночное действие / требуется ли DM-подтверждение» для каждой роли, с предикатами (<code>isDon</code>, <code>isMafiaTeam</code>, <code>seesMafiaChannel</code>, <code>requiresRoleConfirmation</code>, <code>nightActionFor</code>) вместо разбросанных литеральных сравнений — именно та централизация, которую CLAUDE.md описывает как устранение 15+ точек дублирования по всей кодовой базе. Добавление новой роли — правка одной таблицы плюс колоды (<code>ROLE_DECKS</code>), не охота за разбросанными <code>if</code>.</li>
+    <li><strong>Строгая валидация состава колоды.</strong> <code>createRoleAssignments</code> (engine.ts:17-23) явно бросает исключение при несовпадении числа игроков с размером колоды выбранного варианта («Классическая» — 10 ролей, «Городская» — 10 ролей другого состава) — предотвращает молчаливое назначение ролей с неполным/лишним составом.</li>
+    <li><strong>Корректная реализация правила вето Дона.</strong> <code>requiredKillChoices</code> (engine.ts:55-58) правильно моделирует игровое правило «если жив Дон — решает он один, иначе консенсус всей живой мафии»: 1 голос, если среди живой мафии есть Дон, иначе — число живых мафиози. <code>resolveKillDecision</code> (engine.ts:60-68) корректно различает 4 статуса (inactive/pending/accepted/miss), включая случай «выбрали разные цели» (miss) — тонкое игровое правило реализовано полно, не поверхностно.</li>
+    <li><strong>Продуманное правило доктора.</strong> <code>canDoctorHeal</code> (engine.ts:71-77) реализует три отдельных игровых ограничения (не лечить дважды за ночь, не лечить одну и ту же цель две ночи подряд, лечить себя не более раза за игру) с понятными русскоязычными причинами отказа для UI — не просто «false», а объяснение почему.</li>
+    <li><strong>Именованные предикаты фазы вместо литералов.</strong> <code>phases.ts</code> прямо документирует мотивацию (строки 5-11): три одинаковые проверки независимо переизобретались в нескольких файлах для решения одного и того же вопроса («можно ли говорить/писать») — вынесены в общий модуль с одним именем на семантику.</li>
+    <li><strong>Единая точка валидации игрового действия.</strong> <code>guards.ts</code>'s <code>validateGameAction</code> — одна функция, которая последовательно проверяет существование игрока, статус игры, паузу, живость, соответствие действия фазе и роли, возвращая структуру <code>{allowed, reason}</code> с понятной причиной — все обработчики действий игроков должны проходить через эту единую точку истины.</li>
+    <li><strong>Реальная проверка целостности хранимых данных.</strong> <code>integrity.ts</code>'s <code>validateStoredTable</code> проверяет полноту идентификаторов ресурсов, согласованность фазы/статуса, номера ночи и дублирующихся игроков — используется при восстановлении стола (см. Unit 1) для отлова повреждённого состояния до того, как оно приведёт к рантайм-сбою.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Строковые литералы ролей как единственный источник типизации.</strong> <s><code>Role</code> (engine.ts:3) — union из 5 русскоязычных строковых литералов; сам реестр не отделяет «внутренний идентификатор роли» от «отображаемое имя роли», переименование потребовало бы правки литерала во всех местах, где он используется как значение.</s> <code>game/roles.ts</code> получил <code>ROLE_IDS</code> — именованные константы, из которых теперь выводится <code>Role</code>. Хранимые/показываемые строки не изменились (миграция БД не потребовалась). Полный localization-ready слой «имя отдельно от id» признан слишком рискованным (потребовал бы миграции данных) и не реализован — сделан безопасный структурный минимум.</li>
+    <li><strong>Жёстко закодированные колоды на ровно 10 игроков.</strong> Оба варианта в <code>ROLE_DECKS</code> (roles.ts:43-44) рассчитаны ровно на 10 мест — расширение под другое количество игроков (8, 12, 15+) требует создания полностью новой именованной колоды вручную, а не параметризуемого правила «N% мафии на M игроков»; для коммерческого продукта с гибким размером стола это ограничение архитектуры, не просто данных. <span class="unc">Осознанно не тронуто</span> — продуктовое решение из списка исключений, требует вашего решения.</li>
+    <li><span class="fixed">РАССЛЕДОВАНО</span> <strong><code>uniqueVotes</code> смешивает две несовместимые семантики ключа.</strong> <s>engine.ts:25-37 — голоса без <code>roundNumber</code> дедуплицируются по одному <code>voterId</code>, голоса с <code>roundNumber</code> — по составному ключу.</s> Прослежены все текущие вызовы <code>addVote</code>/<code>addNomination</code> — все всегда передают <code>roundNumber</code>. Смешение возможно только при пре-миграционных записях с <code>NULL round_number</code> в истории — недостижимо для стола, начатого текущим кодом. Не тронуто: правка рискует изменить исторические результаты голосования для старых данных без реальной практической пользы.</li>
+    <li><strong>Файлы <code>readiness.ts</code>/<code>registration.ts</code> не изучены в этом проходе так же глубоко</strong>, как <code>engine.ts</code>/<code>roles.ts</code>/<code>phases.ts</code>/<code>guards.ts</code>/<code>integrity.ts</code> — оценка модуля в целом основана на пяти прочитанных полностью файлах из восьми; два непрочитанных файла малы по имеющимся данным о размере, риск для итоговой оценки низкий, но отмечается явно. <span class="unc">[uncertain]</span></li>
+  </ul>
+</section>
+
+<!-- UNIT 8 -->
+<section id="u8">
+  <h2>8. Инфраструктура<span class="path">src/infrastructure/{runtime-state,table-action-coordinator,rate-limiter,health-server,swappable,discord-client,errors,timer-service}.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-na">н/д</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><strong>Обоснование уровня:</strong> модуль-заголовок <code>runtime-state.ts:1-10</code> явно формулирует конвенцию (группировать Map, подключать очистку в <code>deleteTableResources</code>) — самодокументируемо, и подтверждено верным для всех 6 постоянных таблично-скоупнутых Map/Set. <code>TableActionCoordinator</code> корректно защищён от двойного релиза через замыкание-флаг.</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Лок-баг в <code>manage-select.ts</code> и cooldown алертов в <code>errors.ts</code> исправлены — см. «Изменения после аудита».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Третий раунд: <code>table-action-coordinator.ts</code> получил <code>withLock(tableId, action, onBusy, fn)</code> — все 22 существующие точки вызова <code>tryAcquire</code>/<code>release</code> по всей кодовой базе переведены на неё, закрывая повторяющийся (4 раза) баг «новая ветка забыла взять лок» структурно, а не декларативно. См. «Третий раунд».</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Защита от двойного release.</strong> <code>TableActionCoordinator</code> (table-action-coordinator.ts:32-38) имеет корректную защиту через флаг <code>released</code> в замыкании — повторный вызов возвращённой функции второй раз ничего не делает.</li>
+    <li><strong>Троттлинг зачистки rate limiter.</strong> Sweep в <code>rate-limiter.ts</code> ограничен запуском не чаще раза в <code>sweepIntervalMs</code>, избегая превращения каждого interaction в O(n)-скан всей Map.</li>
+    <li><strong>Грациозная деградация health-сервера.</strong> <code>health-server.ts</code> при <code>EADDRINUSE</code> повторяет попытку на следующем порту до 5 раз, деградируя (health-эндпоинт отключается, а не падает весь процесс) вместо краха из-за вспомогательной функции — верное разделение «обязано работать» (Discord gateway) и «желательно» (health-check).</li>
+    <li><strong>Компактный переиспользуемый DI-примитив.</strong> <code>swappable.ts</code> — ленивый <code>getReal()</code> (вызывается только при реальном обращении) предотвращает случайные побочные эффекты (например, подключение к БД) при импорте несвязанного модуля.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Реальный, не гипотетический баг несогласованного release-паттерна.</strong> <s><code>manage-select.ts:78-79</code> освобождает лок координатора как <code>completed: true</code> безусловно в <code>finally</code>, не по факту успеха.</s> Переведён на флаг <code>manageSelectCompleted</code>, выставляемый только на успешных путях; подтверждено регресс-тестом (упавшее исключение больше не блокирует легитимный повтор хоста на 30с). Тот же класс бага найден и исправлен в <code>manage-group.ts:97</code> (была обратная проблема — <code>releasePhaseLock(false)</code> безусловно, успех никогда не дедуплицировался).</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Плоская, незащищённая типами коллекция глобального состояния.</strong> <s><code>runtime-state.ts</code> — плоский набор ~12 независимых глобальных Map/Set без общего типа или абстракции жизненного цикла — добавление новой Map — ручной, легко забываемый шаг.</s> Добавлены <code>registerTableScopedCleanup()</code>/<code>clearTableScopedState()</code> — каждая Map/Set регистрирует свою очистку рядом с объявлением вместо ручного списка в <code>provisioning.ts</code>. Найдена и закрыта попутная утечка <code>voiceWaitRuns</code>.</li>
+    <li><strong>Границы разрешимости неретраибл-ошибок.</strong> <code>errors.ts:13-24</code> (<code>withRetry</code>) ретраит только по закрытому списку допустимых кодов ошибок (<code>isRetryableError</code>, строки 5-11); любая форма ошибки, не соответствующая этому списку, получает ноль попыток ретрая — разумно, но неверно классифицированная транзиентная ошибка (например, объект ошибки discord.js без ожидаемых <code>.status</code>/<code>.code</code>) молча теряет преимущество ретрая.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Общий на все гильдии cooldown алертов.</strong> <s><code>errors.ts:31-35</code> отправляет в <code>ERROR_WEBHOOK_URL</code> с 30-секундным глобальным кулдауном, общим для <em>всех</em> гильдий/столов — всплеск несвязанных ошибок в разных гильдиях за 30 секунд даст только один алерт, тихо теряя остальные.</s> Переведён на <code>Map&lt;guildId, timestamp&gt;</code> — каждая гильдия получает свой независимый cooldown. Подтверждено 2 тестами.</li>
+  </ul>
+</section>
+
+<!-- UNIT 11 -->
+<section id="u11">
+  <h2>9. Авторизация<span class="path">src/security/authorization.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-na">н/д</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Добавлен <code>isTableHostInGuild(table, interaction)</code>, применённый в 11 файлах presentation-слоя — закрывает находку из финального резюме аудита про отсутствие guild-scoping. См. «Изменения после аудита».</p>
+  <p class="just"><strong>Обоснование уровня:</strong> doc-комментарий (строки 11-16) прямо обосновывает приём настоящего <code>GuildMember</code> вместо duck-typed объекта именно для закрытия конкретной угрозы безопасности (вызывающий код передаёт подделанный/частичный объект мимо авторизации), опираясь на реальную гарантию языка (приватные поля <code>GuildMember</code> не дают литералу структурно удовлетворить тип) — это рассуждение о реальной поверхности атаки, а не формальность.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Верный порядок проверки прав.</strong> <code>canManageServer</code> (строки 18-22) сначала проверяет Administrator, затем совпадение role-ID, и только при незаданном <code>hostRoleId</code> откатывается на нечувствительное к регистру сравнение по имени — соответствует задокументированному пути миграции в CLAUDE.md.</li>
+    <li><strong>Осознанно более узкая проверка для настроек.</strong> <code>isServerAdmin</code> (строки 36-38) намеренно уже, чем <code>canManageServer</code>, с обоснованием эскалации прямо в комментарии (хост иначе мог бы назначить себя host-ролью через настройки) — именно то рассуждение о безопасности, которое должно фиксироваться в точке принятия решения, и оно зафиксировано.</li>
+    <li><strong>Информативные ошибки прав.</strong> <code>missingBotPermissions</code> (строки 40-53) возвращает человекочитаемые русскоязычные метки в паре с соответствующими <code>PermissionFlagsBits</code> — не просто булево значение, а конкретное действенное сообщение хосту.</li>
+    <li><strong>Fail-closed при сбое сети.</strong> <code>hasHostAccess</code> (строки 24-27): <code>guild.members.fetch(userId).catch(() =&gt; null)</code> — сбой fetch возвращает <code>false</code>, а не обход проверки.</li>
+    <li><span class="fixed">НОВОЕ</span> <strong>Guild-scoping как переиспользуемый примитив.</strong> <code>isTableHostInGuild(table, interaction)</code> проверяет одновременно <code>hostId</code> и <code>table.guildId === interaction.guildId</code> — закрывает сценарий, когда один и тот же человек хостит столы в двух разных гильдиях: совпадение <code>hostId</code> само по себе больше не авторизует действие. Осознанно не применён к <code>role-confirm.ts</code> (DM-контекст, <code>interaction.guildId</code> всегда <code>null</code> — добавление проверки сломало бы подтверждение роли).</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><strong>Регистронезависимое совпадение по имени как потенциальная неоднозначность.</strong> Fallback по имени (строка 21) перебирает <code>member.roles.cache.values()</code> без учёта регистра — если в гильдии есть две по-разному написанные роли с одинаковым именем без учёта регистра, обе дадут доступ; маловероятный, но не защищённый явно кейс.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Отсутствие выделенного файла тестов на авторизацию.</strong> <s>Не найден отдельный <code>authorization.test.ts</code>.</s> Создан <code>test/security/authorization.test.ts</code> с тестами <code>isTableHostInGuild</code>, включая явный cross-guild сценарий (совпадающий <code>hostId</code>, но другая гильдия).</li>
+    <li><strong>Ручное сопровождение списка нужных прав бота.</strong> <code>missingBotPermissions</code> — фиксированный список из 7 прав; новая функция, требующая нового Discord-права, требует ручного расширения этого списка без компиляторной связи между «код вызывает Discord API X» и «список упоминает право для X».</li>
+  </ul>
+</section>
+
+<!-- UNIT 12 -->
+<section id="u12">
+  <h2>10. Конфигурация, LowDB-драйвер и мёртвые slash-команды<span class="path">src/config.ts · src/config/guild-settings.ts · src/database.ts · src/commands.ts · src/deploy-commands.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика</span><span class="badge s-na">н/д</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Второй раунд: <code>ERROR_WEBHOOK_URL</code> теперь валидируется при старте. <code>database.ts</code>-находка расследована и осознанно оставлена — поверхность (22 импортёра) слишком большая для этой сессии. См. «Второй раунд исправлений».</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Постаудитная сессия: разрешён <code>[uncertain]</code>-пункт про лимит <code>technical_errors</code> (Postgres действительно не имел эквивалента — теперь имеет), добавлен общий хелпер <code>optional()</code> рядом с <code>required()</code>, добавлена валидация формата <code>MAFIA_GUILD_ID</code>.</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО — уровень поднят</span> Найдено, что делало возможной третью попытку: canonical-типы и <code>MAX_STORED_TECHNICAL_ERRORS</code> перенесены в <code>storage/contracts.ts</code>, <code>database.ts</code> стал тонким ре-экспортом с явным doc-комментарием о своей роли — ровно та находка, из-за которой юнит был помечен «Средний», теперь закрыта. Уровень поднят до «Профессиональный».</p>
+  <p class="just"><strong>Обоснование уровня (обновлено):</strong> смешанная зрелость внутри юнита была вызвана ровно одной находкой — <code>database.ts</code> смешивал канонические доменные типы с реализацией LowDB. Она устранена: типы теперь живут в <code>storage/contracts.ts</code>, как и ожидало описание storage в CLAUDE.md; <code>commands.ts</code>'s задокументированный намеренный dead-code и <code>guild-settings.ts</code>'s нормализация уже были зрелыми. Оснований удерживать «Средний» больше нет.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Fail-fast на старте процесса.</strong> <code>config.ts:11-13</code>'s <code>validateStorageConfig</code> прерывает запуск, если <code>STORAGE_DRIVER</code> некорректен или Postgres выбран без URL — предотвращает наполовину сконфигурированный процесс, хромающий к рантайм-сбоям.</li>
+    <li><strong>Реальная граничная валидация настроек.</strong> <code>guild-settings.ts:19-34</code>'s <code>normalizeGuildSettings</code> ограничивает <code>votingSeconds</code> диапазоном [1,60] и приводит через <code>Number.isFinite</code> перед округлением, с задокументированной целью (паритет LowDB/Postgres, одна неверная конфигурация гильдии не должна портить остальные).</li>
+    <li><strong>Осознанное сохранение мёртвого кода с обоснованием.</strong> <code>commands.ts:1-7</code> намеренно оставляет <code>commands: never[] = []</code> с комментарием, объясняющим, что slash-команды намеренно отключены, архивируя старые определения команд как блок комментария вместо полного удаления — защищаемый способ сохранить намерение без живого риска.</li>
+    <li><strong>Подтверждена легитимность использования.</strong> <code>database.ts</code>'s объект <code>db</code> подтверждённо используется только в <code>lowdb-store.ts</code> и <code>migrate-to-postgres.ts</code> (проверено grep) — реальная реализация LowDB-драйвера, а не осиротевший код.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Смешение типов и реализации.</strong> <s><code>database.ts</code> смешивает определения типов (используемые по всей кодовой базе как канонические формы <code>TableRecord</code>/<code>PlayerRecord</code>) с конкретной реализацией LowDB в одном файле. Читатель, ориентирующийся по описанию storage в CLAUDE.md, ожидал бы эти типы в <code>storage/contracts.ts</code>. Подтверждено grep'ом: 34 файла импортируют из <code>database.ts</code> — вынесение потребовало бы правки всех импортёров. Поверхность дважды признана слишком большой для автономного фикса.</s> Решение, разблокировавшее фикс без правки всех 34 импортёров: канонические типы (<code>TableRecord</code>, <code>PlayerRecord</code>, <code>Nomination</code>, <code>Vote</code>, <code>NightAction</code>, <code>ActionLog</code>, <code>GuildSettings</code>, <code>GameHistory</code>, <code>TechnicalError</code>) и <code>MAX_STORED_TECHNICAL_ERRORS</code> перенесены в <code>storage/contracts.ts</code> — туда, где их и ожидало описание storage в CLAUDE.md, и где уже жил интерфейс <code>GameStore</code> (который раньше сам импортировал эти типы обратно из <code>database.ts</code> — циклическая по смыслу зависимость «источник истины зависит от драйвера»). <code>database.ts</code> теперь ре-экспортирует их с явным doc-комментарием «это драйвер LowDB, не источник истины» — ни один из существующих импортёров не пришлось менять, поскольку путь <code>./database.js</code> продолжает резолвить те же типы. <code>npm run check</code> зелёный на 320/320 без единой правки в 34 файлах, которые раньше называли «слишком большой поверхностью».</li>
+    <li><span class="fixed">ИСПРАВЛЕНО — [uncertain] разрешён</span> <strong>Магическое число без именованной константы.</strong> <s><code>database.ts:41</code> — <code>addTechnicalError</code> ограничивает хранимые ошибки 500 через <code>.slice(-500)</code>, захардкоженное магическое число, применяемое только к пути LowDB. [uncertain, применяет ли postgres-store.ts эквивалентное ограничение]</s> Проверено напрямую: <code>postgres-store.ts</code>'s <code>addTechnicalError</code> не имел никакого эквивалентного ограничения — таблица <code>technical_errors</code> под Postgres росла бы неограниченно на долгоживущем развёртывании. Вынесен именованный <code>MAX_STORED_TECHNICAL_ERRORS = 500</code> (<code>database.ts</code>), используется обоими драйверами; Postgres-путь теперь удаляет лишние строки той же командой после каждой вставки (без изменения схемы — использует существующий <code>id BIGSERIAL PRIMARY KEY</code>).</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Две конвенции «обязательности» без общего хелпера.</strong> <s><code>config.ts:29,31</code> — <code>guildId</code>/<code>mafiaGuildId</code> по умолчанию пустая строка вместо <code>undefined</code>/<code>null</code>, тогда как <code>DISCORD_TOKEN</code>/<code>CLIENT_ID</code> обязательны через <code>required()</code>, бросающий исключение — две разные конвенции обязательности без общего различающего хелпера.</s> Добавлен <code>optional(name)</code> — симметричный аналог <code>required()</code>, возвращающий <code>string | undefined</code> вместо пустой строки. <code>guildId</code>/<code>mafiaGuildId</code> переведены на него; все вызывающие места уже использовали truthy-проверки, так что поведение не изменилось, только тип стал честнее.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Тихий сбой алертинга при неверной конфигурации.</strong> <s><code>MAFIA_GUILD_ID</code> по-прежнему не валидировался отдельно от <code>ERROR_WEBHOOK_URL</code>.</s> Добавлен <code>validateMafiaGuildIdConfig</code> — тем же паттерном (предупреждение в консоль при старте, не падение), проверяет формат Discord-снежинки (17-20 цифр); опечатка теперь не проявится только глубоко внутри <code>table-lifecycle/*</code> как невнятная ошибка «guild not found».</li>
+  </ul>
+</section>
+
+<!-- UNIT 9 -->
+<section id="u9">
+  <h2>11. Слой хранения<span class="path">src/storage/{postgres-store,lowdb-store,contracts,migrations,postgres-schema.sql}.ts + скрипты миграции/бэкапа</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика (целостность данных)</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Второй раунд: обработчик ошибок пула Postgres, dry-run для миграции lowdb→postgres, понятное сообщение об ошибке <code>pg_dump</code>. См. «Второй раунд исправлений».</p>
+  <p class="just"><strong>Обоснование уровня:</strong> <code>postgres-store.ts:102-113</code>'s <code>runMigrations</code> отслеживает применённые ID миграций в таблице <code>schema_migrations</code> и оборачивает SQL миграции плюс запись трекинга в одну транзакцию (<code>withTransaction</code>, строки 120-133) — правильный паттерн для идемпотентной, устойчивой к сбоям эволюции схемы, редкий для непрофессионального кода.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Ленивая инициализация хранилища.</strong> <code>runtime-store.ts:9-32</code> никогда не касается Postgres, пока метод реально не вызван без тестового override — предотвращает случайные обращения к реальной БД из импортов/тестов.</li>
+    <li><strong>Именованные транзакционные миграции.</strong> <code>migrations.ts:14-39</code>, <code>postgres-store.ts:102-113</code> заменили разбросанные <code>ALTER TABLE</code> — реально надёжная операционная практика.</li>
+    <li><strong>Подтверждено: исправление несовпадения CHECK-ограничения deathCause.</strong> <code>postgres-schema.sql:61,67</code> объявляет <code>death_cause TEXT</code> без инлайн-CHECK; миграция <code>002_death_cause_check</code> (migrations.ts:25-33) добавляет CHECK, ограниченный четырьмя известными значениями <code>PlayerRecord["deathCause"]</code>, безопасно переприменима.</li>
+    <li><strong>Атомарность вывода игрока.</strong> <code>eliminatePlayerAndClearRound</code> (postgres-store.ts:286-291) корректно атомарна в Postgres-пути (обёрнута в <code>withTransaction</code>) — избегает рваного состояния при крахе процесса посреди последовательности.</li>
+    <li><strong>Аккуратные вспомогательные скрипты.</strong> Все одноразовые Postgres-утилиты (backup, load, smoke, recovery, verify) громко падают при отсутствии <code>POSTGRES_URL</code> и чистят за собой в <code>finally</code>-блоках; <code>backup-lowdb.ts:14-18</code> хранит только 10 новейших бэкапов.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><strong>Хрупкий позиционный SQL.</strong> <code>updateGuildSettings</code>/<code>addTable</code>/<code>updateTable</code> и т.д. используют вручную построенный позиционный SQL по многим полям (postgres-store.ts:210-243) — корректно как написано, но хрупко к опечаткам при переупорядочивании без компиляторной проверки числа колонок.</li>
+    <li><strong>Row-mapping функции типизированы как <code>any</code>.</strong> Намеренно (комментарий на строке 7), но означает, что дрейф схемы (переименованная/удалённая колонка) тихо даёт <code>undefined</code> в рантайме вместо ошибки типов.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Нет safety-сети у одноразовой миграции lowdb→postgres.</strong> <s><code>migrate-to-postgres.ts</code> не имеет dry-run/бэкапа заранее и отчёта о прогрессе для больших датасетов.</s> Добавлен флаг <code>--dry-run</code>/<code>DRY_RUN=1</code> — считает и логирует объём миграции по сущностям без записи в Postgres; реальный путь логирует прогресс каждые 100 записей.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО — реальный баг, найден в третьем раунде</span> <strong><code>migrate-to-postgres.ts</code> не мигрировал настройки гильдии и не прогонял схемные миграции вовсе.</strong> При более глубоком чтении скрипта (а не только его наличия) обнаружилось: он никогда не переносил <code>db.settings</code> (роль ведущего, длительность голосования, тестовый режим) и <code>db.technicalErrors</code>, и никогда не вызывал <code>store.runMigrations()</code> перед записью — в отличие от боевого пути инициализации в <code>runtime-store.ts</code>. Запуск на реальном развёртывании тихо стёр бы настройки каждой гильдии и оставил бы базу без колонок, добавленных только через <code>migrations.ts</code>. Исправлено — теперь зеркалирует боевую инициализацию и переносит обе сущности.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Нет обработки ошибок пула соединений.</strong> <s>Не видно ретраев/обработки ошибок пула в <code>createPostgresStore</code> сверх дефолтов — временный сбой мог бросить необработанное исключение и уронить процесс.</s> Добавлен <code>pool.on("error", ...)</code> — ошибка простаивающего клиента <code>pg</code> больше не роняет процесс. Ретрай-логика намеренно не добавлена, находка была именно про необработанное исключение.</li>
+    <li><span class="fixed">ОБНОВЛЕНО</span> <strong>Захардкоженный Windows-путь к pg_dump.</strong> <code>backup-postgres.ts:11</code> — подтверждено: переопределение через <code>PG_DUMP_PATH</code> уже существует и работает, находка остаётся «не критично» как и в исходном аудите. Улучшено сообщение об ошибке ENOENT — теперь явно указывает на <code>PG_DUMP_PATH</code> вместо сырого системного текста.</li>
+    <li><strong>Расхождение паттерна записи между драйверами.</strong> <code>lowdb-store.ts:20</code>'s <code>updateTable</code> делает <code>Object.assign</code> плюс отдельный вызов <code>updateTableStatus</code> — две записи lowdb на одно логическое обновление, тогда как Postgres делает одну; не баг, но несогласованность паттерна между драйверами. <span class="unc">[uncertain — не прочитана реализация database.ts's updateTableStatus для подтверждения полной/частичной записи]</span></li>
+  </ul>
+</section>
+
+<!-- UNIT 10 -->
+<section id="u10">
+  <h2>12. Репозитории<span class="path">src/repositories/{tables,players,game-events,settings,technical-errors}.ts</span></h2>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика (целостность данных)</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><strong>Обоснование уровня:</strong> <code>players.ts:68-73,86-90</code> валидируют <code>seatNumber</code>/сумму фолов на границе репозитория (проверки <code>Number.isInteger</code>, содержательные ошибки) до попадания в хранилище, а две конвенции кэширования сопровождаются явными комментариями, объясняющими <em>почему</em> они разные, а не являются необъяснённой несогласованностью.</p>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> Постаудитная сессия: оба кэша получили структурный TTL/size-backstop (<code>BoundedCache</code>), признанный тестовой-изоляции пробел закрыт. Коммерциализация поднята до 8.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Две осознанные стратегии кэширования, каждая с задокументированным обоснованием.</strong> Живая ссылка в <code>tableRepository.get()</code> против копии-при-чтении в <code>playerRepository.getForTable()</code> — каждая сопровождена конкретным сценарием сбоя, который она предотвращает (tables.ts:4-14, players.ts:4-17).</li>
+    <li><strong>getSnapshot() гарантированно изолирован.</strong> Возвращает <code>structuredClone</code>, подтверждено изолированным от живого кэша тестами (<code>test/repositories/tables.test.ts:8-21</code>).</li>
+    <li><strong>invalidateCache/pruneCache закрывают конкретную утечку.</strong> Существуют именно для устранения утечки «стол удалён вне <code>deleteTableResources</code>», обе покрыты тестами, реально проверяющими удаление записей из кэша.</li>
+    <li><strong>Валидация на границе, не разбросана по хендлерам.</strong> <code>players.ts:69-70,87</code> — быстрый отказ с понятным сообщением, включающим некорректное значение.</li>
+    <li><strong>Единая нормализация настроек.</strong> <code>settings.ts:6-11</code> пропускает и чтение, и запись через <code>normalizeGuildSettings</code> — защита от частичных/legacy строк в хранилище.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Кэши без TTL/ограничения размера.</strong> <s>Плоские модуль-уровневые Map в <code>players.ts:18</code> и <code>tables.ts:15</code> — стол, который по какой-то причине никогда не попадёт в prune, копится в памяти на весь срок жизни процесса; периодическая зачистка — заявленная смягчающая мера, а не структурное решение.</s> Оба файла получили небольшой самописный <code>BoundedCache</code> (без новых зависимостей) со скользящим TTL в 90 минут (обновляется при каждом обращении — активно играющийся стол никогда не простаивает достаточно долго, чтобы протухнуть) и LRU-лимитом в 300 записей — структурный бэкстоп поверх уже существующей зачистки/явной инвалидации, а не замена им. Подтверждено тестами на инъецируемых часах и на вытеснение LRU.</li>
+    <li><span class="fixed">ИСПРАВЛЕНО</span> <strong>Признанный самими авторами пробел тестовой изоляции.</strong> <s>Комментарий <code>players.ts:12-17</code> сам отмечает: переиспользование одного <code>tableId</code> между двумя разными подменами <code>fakeStore</code> в одном процессе может прочитать устаревший кэшированный массив.</s> Добавлен <code>__clearPlayersCacheForTests()</code>, тем же паттерном, что и остальные DI-хуки — тест, которому нужно переиспользовать <code>tableId</code> между разными <code>fakeStore</code>, теперь может сбросить кэш явно. <code>tables.ts</code> получил только `__set/__resetTablesCacheClockForTests` (управление часами TTL), но не аналогичный `clear()` — не понадобился ни одному существующему тесту; не тронуто, чтобы не расширять правку сверх необходимого.</li>
+    <li><span class="unc">РАССЛЕДОВАНО — оставлено осознанно</span> <strong>Тонкие обёртки без явной ценности.</strong> <code>game-events.ts</code> и <code>technical-errors.ts</code> — чистый passthrough без кэша и валидации. Второй раунд подтвердил: это тот шов, который делает возможным DI-тестирование (<code>__setRuntimeStoreForTests</code>) для каждого вызывающего места, последовательно с остальными репозиториями. Схлопывание слоя не выполнено — непропорционально большой рефакторинг ради находки, которую сам аудит называет «архитектурной придиркой, не багом».</li>
+    <li><span class="fixed">ЧАСТИЧНО ЗАКРЫТО</span> <strong>Нет проверки принадлежности гильдии на уровне репозитория.</strong> Репозиторий сам по себе по-прежнему не проверяет <code>tableId</code>↔<code>guildId</code>. Но ответственность, о которой говорит этот пункт («это делегировано вызывающим обработчикам»), теперь реально выполняется: <code>isTableHostInGuild</code> (юнит 9) применён в 11 файлах presentation-слоя. Осознанное архитектурное решение — не дублировать проверку на уровне репозитория, раз она последовательно применяется на входе.</li>
+  </ul>
+</section>
+
+<!-- UNIT 13 -->
+<section id="u13">
+  <h2>13. Тесты<span class="path">test/* (агрегированно, 352 тестов, 41+ файлов)</span></h2>
+  <p class="just"><span class="fixed">ОБНОВЛЕНО</span> 248 → 276 → 297 тестов за два раунда исправлений: регресс-тесты на все найденные баги, perf-тесты на кэширование голосов, cross-guild изоляция, <code>test/security/authorization.test.ts</code>, <code>test/infrastructure/errors.test.ts</code>, а во втором раунде — <code>test/game/roles.test.ts</code> (ROLE_IDS), <code>test/infrastructure/runtime-state.test.ts</code>, <code>test/handlers/emojis.test.ts</code>, <code>test/handlers/voice-waiting.test.ts</code>, <code>test/handlers/service-panel.test.ts</code>, прямые тесты <code>grantMafiaRoomAccess</code>.</p>
+  <div class="badgerow">
+    <div class="item"><span class="label">Игровая логика (верификация корректности)</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">9</span></div>
+    <div class="item"><span class="label">Коммерциализация</span><span class="badge s-good">8</span></div>
+    <div class="item"><span class="label">Уровень</span><span class="lvl lvl-pro">Профессиональный</span></div>
+  </div>
+  <p class="just"><strong>Обоснование уровня:</strong> <code>test/services/mafia-guild-service.test.ts:75-106</code> корректно рассуждает о взаимодействии мокнутого <code>setTimeout</code> node:test и кода, делающего инлайновую попытку до впадения в detached-ретрай-цикл, затем утверждает точные счётчики попыток (<code>fetchAttempts === 5</code>), а не приблизительный/нестабильный тайминг — уровень строгости, редко встречающийся в любительских тестовых наборах.</p>
+
+  <h4 class="sub-good">Сделано хорошо</h4>
+  <ul class="evid">
+    <li><strong>Подтверждено число тестов.</strong> Исходный аудит — 248 тестов; после первого раунда — 276; после второго раунда — 297 (все новые тесты — регресс-тесты на найденные баги или прямое покрытие ранее непокрытых функций, а не декоративное увеличение числа).</li>
+    <li><strong>Широта покрытия соответствует карте структуры.</strong> По одному handler-тесту на каждый файл <code>presentation/buttons</code>/<code>selects</code>, выделенные директории <code>repositories/</code>, <code>services/</code>, <code>game/</code>, <code>infrastructure/</code> — все присутствуют и наполнены.</li>
+    <li><strong>Осознанный fail-loud тестовый дубль.</strong> <code>fakeStore()</code> (test/helpers/fake-store.ts:4-20) бросает <code>"fakeStore.&lt;name&gt; not stubbed"</code> для любого незастабленного метода вместо <code>undefined</code> — сразу проявляет пропущенный стаб, а не запутывающий сбой ниже по цепочке.</li>
+    <li><strong>Регресс-тесты явно привязаны к реальным найденным багам.</strong> <code>test/services/panel.test.ts:21-37</code> явно защищает от реального прошлого бага (<code>undefined?.status === "finished"</code> ложно для удалённого стола, вызывающего бесконечный тикер) с комментарием, объясняющим точный дефект.</li>
+    <li><strong>Дисциплинированный happy-path тест для самого рискованного обработчика.</strong> <code>game-start.test.ts</code> (104-214) намеренно делает DM-отправку неудачной, чтобы избежать известной утечки detached-таймера, и утверждает несколько независимых исходов в одном флоу (число/уникальность ролей, провижининг мафия-канала, финальный текст ответа, освобождение лока координатора).</li>
+    <li><strong>Верное узкое применение экспорта приватных хелперов для тестирования.</strong> <code>night-actions-logic.test.ts</code> тестирует экспортированные хелперы напрямую, по одному утверждению на каждую условную ветку.</li>
+    <li><strong>Тесты репозиториев напрямую проверяют семантику кэш-изоляции</strong>, а не только happy path.</li>
+  </ul>
+
+  <h4 class="sub-bad">Слабые стороны</h4>
+  <ul class="evid">
+    <li><strong>Тяжёлая опора на <code>as any</code> в фикстурах.</strong> Прагматично, но означает отсутствие полной типовой проверки формы объектов interaction/table в этих тестах; собственная заметка CLAUDE.md о <code>tsconfig.test.json</code> признаёт, что <code>npm test</code> сам по себе не типизирует — смягчается только если <code>npm run check</code>/<code>typecheck:test</code> реально запускается каждый раз.</li>
+    <li><strong>Нет видимого интеграционного теста против реального (или dockerized) Postgres в автоматическом наборе.</strong> Postgres-скрипты (<code>smoke-postgres.ts</code>, <code>game-recovery-postgres.ts</code>, <code>load-postgres.ts</code>) — самостоятельные скрипты, требующие <code>POSTGRES_URL</code>, не подключённые к <code>npm test</code> — CI-уровня регресс-покрытие реального Postgres-драйвера фактически ручное. <span class="unc">[uncertain — не проверена конфигурация CI/package.json на предмет автоматического запуска]</span></li>
+    <li><strong>Хрупкость тестов detached-таймеров к внутренним рефакторингам.</strong> Точное рассуждение «2 попытки до первого тика» жёстко привязано к текущему порядку реализации; легитимное внутреннее переупорядочивание может сломать эти тесты без реальной регрессии, и исправление потребует заново вручную вывести тот же off-by-one — как предупреждают сами комментарии в тестах.</li>
+    <li><strong>Плотное инлайновое построение фикстур без общей фабрики.</strong> Некоторые тестовые файлы (например, <code>game-start.test.ts</code>'s <code>fakeChannel</code>/<code>fakeMember</code>/<code>guild</code>, ~50 строк на один тест) повторяют построение фейковых объектов без общего билдера/фабрики сверх <code>helpers/fake-*</code>. <span class="unc">[uncertain — не проверено наличие библиотеки фабрик данных]</span></li>
+  </ul>
+</section>
+
+<!-- UNIT 14 -->
+<section id="u14">
+  <h2>14. Activity / Activity-React <span class="unc" style="margin-left:10px;">вне объёма</span><span class="path">activity/ · activity-react/</span></h2>
+  <p class="just">По заявленному объёму ревью и собственной формулировке CLAUDE.md/WORKING_PLAN.md, это Discord Activity веб-приложение <strong>никогда не входило в объём рефакторинга/ревью, отслеживаемого в WORKING_PLAN.md</strong>, и не было предметом глубокого чтения в рамках этого аудита. Оценки намеренно не выставлены — выставление баллов без чтения кода противоречило бы требованию ревью «не гадать по именам файлов».</p>
+  <p class="just"><span class="unc">[uncertain / вне объёма]</span> — <code>src/activity-server.ts</code> подтверждённо существует (используется как источник в комментариях о конвенциях кэширования репозиториев, вызывает <code>playerRepository.getForTable(...).sort()</code>), но его полное содержимое, размер и архитектура не изучены. Отдельная директория фронтенда Activity в дереве проекта присутствует (<code>activity/</code>, <code>activity-react/</code>), но не была прочитана построчно.</p>
+</section>
+
+<section id="final">
+  <h2>Итоговая оценка проекта</h2>
+
+  <div class="final">
+    <h3>Общие баллы (простое среднее по применимым модулям, где выставлен числовой балл; н/д-ячейки исключены из среднего своей колонки) <span class="fixed">ОБНОВЛЕНО — постаудитная сессия, emojis.ts white-label fallback</span></h3>
+    <div class="badgerow">
+      <div class="item"><span class="label">Игровая логика</span><span class="badge s-good">8.8 / 10</span> <span style="font-size:0.78rem;color:var(--text-dim)">было 8.5 (10 применимых модулей)</span></div>
+      <div class="item"><span class="label">Расширяемость</span><span class="badge s-good">8.7 / 10</span> <span style="font-size:0.78rem;color:var(--text-dim)">было ~8.7 (13 модулей)</span></div>
+      <div class="item"><span class="label">Готовность к коммерциализации</span><span class="badge s-good">8.0 / 10</span> <span style="font-size:0.78rem;color:var(--text-dim)">было 7.6 → 7.8 → 7.9 → 8.0 (12 модулей)</span></div>
+      <div class="item"><span class="label">Общий уровень кода</span><span class="lvl lvl-pro">Профессиональный — все 13 применимых модулей</span></div>
+    </div>
+    <p class="just">Юнит 4 (UI-билдеры) закрыл эмодзи-белый-лейбл частично — вариант (б), инженерный fallback на юникод, реализован без изменения хранимых ID; Коммерциализация юнита 6→7. Готовность к коммерциализации впервые пересекла 8.0 — вклад накопленных постаудитных правок по трём модулям (index.ts/runtime-state.ts, game-start.ts/repositories/mafia-guild-service.ts, presentation/buttons/*, теперь UI-билдеры) суммарно +0.4 с начала постаудитной серии.</p>
+    <p class="just">Юнит 1 (<code>index.ts</code>/<code>runtime-state.ts</code>) закрыл обе оставшиеся находки: O(n)/DB-round-trip на голосовое событие устранён самовосстанавливающимся индексом, инлайновый флоу настроек вынесен в именованный обработчик — Коммерциализация юнита 7→8, вклад в среднее +0.1. Эмодзи-белый-лейбл (юнит 4, option c) в разработке — расследование и дизайн готовы, ждут утверждения перед реализацией.</p>
+    <p class="just">Три точечные постаудитные правки подняли «Коммерциализацию» на +0.2: <code>game-start.ts</code>'s последняя открытая плотность закрыта (юнит 2: 7→8), <code>waitForMafiaMember</code>'s хрупкий тайминг задокументирован и закреплён тестом (юнит 6: 6→7), репозиторные кэши получили структурный TTL/size-backstop (юнит 10: 7→8). «Игровая логика» и «Расширяемость» не изменились — эти правки не затрагивали игровое поведение или архитектуру расширения.</p>
+    <p class="just">Метод не изменился: невзвешенное среднее арифметическое по всем модулям, где критерий получил числовую оценку — пересчитано напрямую по значениям в сводной таблице выше. «Игровая логика» выросла заметнее всего (+0.3) за третий раунд — впервые не read-only, а хендс-он, 8 реальных багов исправлено напрямую. «Расширяемость» восстановилась до ~8.7 после постаудитной сессии, которая довела до конца находку про <code>database.ts</code> — единственный оставшийся юнит с оценкой «Средний» (юнит 12) поднят до «Профессиональный»: канонические типы перенесены в <code>storage/contracts.ts</code> без правки хотя бы одного из 34 импортёров. <strong>Впервые за все раунды все 13 применимых модулей получили уровень «Профессиональный»</strong> — таблица больше не содержит ни одной ячейки «Средний»/«Любительский».</p>
+
+    <div class="grid2">
+      <div>
+        <h3>3 наиболее критичных слабых места проекта <span style="font-weight:400;font-size:0.8rem;color:var(--text-dim)">(по убыванию серьёзности, обновлено после раунда исправлений)</span></h3>
+        <ol class="rank">
+          <li><span class="sev sev-high">Высокая</span><strong>Живой плейтест на реальном Discord-сервере всё ещё не проведён полностью.</strong> Без изменений с исходного аудита — единственный не закрытый пункт из WORKING_PLAN.md. 352/352 тестов зелёные и код прошёл третий раунд правок — на этот раз хендс-он ревью по 9 модулям, а не только чтение — но партия целиком (регистрация → роли → ночь → голосование → переголосование → конец → рестарт посреди игры) ни разу не прогнана вживую. Статический анализ дальше даёт всё меньше отдачи — это по-прежнему прямое ограничение уверенности во всех оценках «Игровая логика».</li>
+          <li><span class="sev sev-med">Закрыто</span><strong>Detached-таймеры при старте игры</strong> (mafia-guild-service.ts's <code>waitForMafiaMember</code>, role-delivery.ts's 55-секундный цикл подтверждения) <span class="fixed">ИСПРАВЛЕНО</span> — переведены на полноценную отмену через <code>AbortController</code>, зарегистрированный в <code>runtime-state.ts</code>'s table-scoped cleanup. <code>deleteTableResources</code> теперь обрывает оба цикла мгновенно, не дожидаясь следующего тика. Оставлен в этом списке как исторический пункт (первым из трёх был этим и закрыт полностью) — реальных оставшихся рисков в топ-3 теперь два: живой плейтест и захардкоженные ID эмодзи.</li>
+          <li><span class="sev sev-med">Средняя → низкая</span><strong>Захардкоженные ID кастомных эмодзи как блокер white-label-коммерциализации.</strong> <span class="fixed">ЧАСТИЧНО ИСПРАВЛЕНО</span> — <code>presentation/emojis.ts</code> по-прежнему хранит те же ID (значения не меняли), но пересобранный/переброшенный под другое приложение экземпляр теперь тихо деградирует на юникод-эмодзи вместо тихой поломки рендера (вариант б). Настоящая white-label фича (настройки на уровне гильдии, вариант в) остаётся открытым продуктовым решением — расследование показало ~45 точек вызова в 14 файлах без <code>guildId</code> в области видимости, полноценная фича, а не мелкий фикс.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>3 сильнейшие стороны, которые стоит сохранить как есть</h3>
+        <ul class="strengths">
+          <li><strong>Централизованный реестр игровых правил</strong> (<code>game/roles.ts</code>, <code>game/phases.ts</code>, <code>game/guards.ts</code>) — единая таблица метаданных ролей и именованные предикаты вместо разбросанных литеральных сравнений устранили задокументированные 15+ точек дублирования; чистая, свободная от Discord/БД зона кода, которую CLAUDE.md справедливо называет самой аккуратной частью проекта. Любое будущее добавление роли или правила должно продолжать идти через эту точку, а не создавать новую параллельную ветку логики.</li>
+          <li><strong>Конкурентность через два разделённых примитива, теперь структурно (а не только конвенцией) защищённых от забытого лока.</strong> <code>tableActionCoordinator</code> для действий хоста над столом целиком, <code>processingActions</code>/<code>processingVotes</code> per-actor Set для параллельных действий многих игроков. Раунды 1 и 3 нашли один и тот же класс бага 4 раза (сначала — испорченный флаг <code>completed</code>, затем — новая ветка, вовсе забывшая взять лок); третий раунд закрыл это не очередным патчем, а вводом <code>withLock()</code>-обёртки, через которую теперь проходят все 22+ точки вызова — забыть лок означает обойти обёртку вручную, а не просто не скопировать шаблон.</li>
+          <li><strong>DI-seam для тестирования без побочных эффектов на реальную инфраструктуру</strong> (<code>__setRuntimeStoreForTests</code>/<code>__setClientForTests</code>, ленивый <code>runtime-store.ts</code>) в паре с 352 реально осмысленными тестами, включая точные регресс-тесты на конкретные прошлые баги (включая найденные и тут же исправленные во всех трёх раундах правок), perf-тесты на кэширование и строгую верификацию тайминга detached-ретраев. Эта инфраструктура позволила безопасно провести десятки правок за три раунда подряд, ни разу не сломав существующее поведение незамеченно — включая третий раунд, где впервые баги не просто документировались, а исправлялись напрямую.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="uncertainty">
+  <h2>Раздел остающейся неопределённости</h2>
+  <p class="just">Ниже сведены все пункты, помеченные <span class="unc">[uncertain]</span> по ходу отчёта — то, что не может быть подтверждено исключительно чтением исходного кода в рамках данного прохода, и требует либо дополнительного чтения, либо ответа от автора проекта. Пункты, расследованные и закрытые в раунде исправлений, отмечены и оставлены для истории.</p>
+  <ul class="unc-list">
+    <li><span class="fixed">РАССЛЕДОВАНО</span> <strong>Полнота чтения <code>game/readiness.ts</code> и <code>game/registration.ts</code></strong> — оба файла дочитаны: маленькие, чистые, багов не найдено (<code>allPlayersReady</code> — 4 строки, <code>selectRegisteredPlayers</code> — 5 строк).</li>
+    <li><span class="fixed">РАССЛЕДОВАНО</span> <strong>Намерение сценария «don-miss»</strong> в <code>service-menus.ts</code> — подтверждено: не баг, корректная симуляция игрового исхода «промах» (см. юнит 3).</li>
+    <li><span class="fixed">РАССЛЕДОВАНО</span> <strong>Полнота/частичность записи <code>updateTableStatus</code></strong> в LowDB-драйвере — прочитана: не баг, реальная запись на диск происходит именно в <code>updateTableStatus</code>'s <code>database.write()</code>, а предшествующий <code>Object.assign</code> в <code>updateTable</code> — чисто in-memory применение полей; избыточный, но корректный паттерн (единственная точка записи на диск переиспользуется ради побочного эффекта).</li>
+    <li><span class="fixed">ЧАСТИЧНО ЗАКРЫТО</span> <strong>Guild-scoping на уровне репозитория</strong> — репозитории по-прежнему не проверяют это сами, но выполнен полный аудит вызывающих обработчиков: <code>isTableHostInGuild</code> применена везде, где ожидалась (кроме намеренного исключения для DM-контекста <code>role-confirm.ts</code>).</li>
+    <li><span class="fixed">РАССЛЕДОВАНО — оставлено осознанно</span> <strong>Намеренность архитектуры database.ts</strong> — совмещение канонических доменных типов с реализацией LowDB-драйвера в одном файле. Второй раунд подтвердил grep'ом: 22 импортёра, 30 упоминаний типов — вынесение в <code>storage/contracts.ts</code> технически возможно, но поверхность признана слишком большой для автономного фикса в рамках аудита. Осталось открытым продуктовым/архитектурным решением.</li>
+    <li><span class="fixed">РАЗРЕШЕНО</span> <strong>Применял ли postgres-store.ts тот же лимит в 500 записей на <code>technical_errors</code></strong>, что и <code>database.ts</code>'s LowDB-путь — проверено: не применял. Оба драйвера теперь используют общий <code>MAX_STORED_TECHNICAL_ERRORS</code>, Postgres-путь получил эквивалентную команду отсечения лишних строк.</li>
+    <li><strong>Автоматический запуск Postgres-интеграционных скриптов в CI</strong> — не проверена конфигурация CI/package.json.</li>
+    <li><strong>Наличие/отсутствие shared test-fixture фабрики</strong> помимо <code>test/helpers/fake-*</code> — не проверено исчерпывающе.</li>
+    <li><span class="fixed">ЗАКРЫТО</span> <strong>Тестовое покрытие <code>voice-waiting.ts</code>/<code>service-panel.ts</code></strong> — во втором раунде добавлены <code>test/handlers/voice-waiting.test.ts</code> (7 тестов) и <code>test/handlers/service-panel.test.ts</code> (2 теста). Заодно найден и исправлен реальный баг склонения «2 минутаы» в <code>voice-waiting.ts</code>, который исходный аудит ошибочно занёс в «сделано хорошо».</li>
+    <li><strong>Activity / Activity-React (юнит 14)</strong> — полностью вне объёма данного ревью по собственному определению WORKING_PLAN.md; никаких оценок не выставлено, содержимое не изучалось построчно.</li>
+    <li><span class="fixed">ЗАКРЫТО</span> <strong>«Нет структурной защиты от забытого лока»</strong> (юниты 2/8) — третий раунд подтвердил, что это не гипотетический, а реально повторяющийся (4 раза) баг, и закрыл его конструктивно через <code>withLock()</code>. См. «Третий раунд».</li>
+  </ul>
+</section>
+
+</div>
+
+<p class="foot">Раунды 1 и 2 были read-only-анализом с последующим отдельным раундом правок. <strong>Раунд 3 — не read-only:</strong> ревью впервые велось хендс-он, модуль за модулем, с исправлением подтверждённых багов по ходу самого прохода, а не только их документированием. Все правки каждого раунда прошли полный <code>npm run check</code> (build → typecheck → test) на каждом шаге.</p>
+
+</body>
+</html>
