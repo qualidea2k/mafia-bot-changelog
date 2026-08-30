@@ -354,7 +354,7 @@
     <div class="masthead-stat">
       <strong>9</strong>
       зафиксированных&nbsp;релизов<br>
-      2026-08-27 → 2026-08-28
+      2026-08-27 → 2026-08-30
     </div>
   </div>
 </header>
@@ -374,9 +374,40 @@
   </nav>
 
   <main>
-    <article class="entry unreleased" id="unreleased">
-      <div class="entry-head"><span class="entry-date">Не выпущено</span></div>
-      <p>Накопленные, но ещё не закоммиченные изменения — пусто: всё из предыдущей сессии закоммичено, см. записи ниже.</p>
+    <article class="entry" id="unreleased" style="border-color: var(--accent-strong);">
+      <div class="entry-head">
+        <span class="entry-date" style="color: var(--accent-strong);">Не выпущено</span>
+        <span class="entry-hash">рабочее дерево</span>
+      </div>
+      <p class="entry-intro">Живой плейтест на втором тестовом сервере (без Administrator) выявил новую волну прав доступа бота — тот же класс бага, что чинили раньше, просто в новых местах, плюс продуктовые изменения по ходу тестирования.</p>
+
+      <div class="group fix">
+        <p class="group-label">Исправлено</p>
+        <ul>
+          <li><strong>Тот же класс бага «нет overwrite для бота на канале» — ещё в 3 местах.</strong> Помимо ранее найденных <code>управление</code>/<code>логи</code>/<code>мафия</code>, без явного разрешения для бота остались: регистрационный/игровой текстовый канал и голосовой канал (<code>gameOverwrites</code>, <code>provisioning.ts</code>), и канал результатов <code>результаты-игр</code> (<code>game-result.ts</code>'s <code>ensureResultsChannel</code>). Второй был особенно коварным: <code>channel.send()</code> там падал уже ПОСЛЕ того, как <code>confirm-end:</code> проставлял столу статус <code>finished</code> в БД — стол помечался завершённым, но <code>deleteTableResources</code> и финальный ответ ведущему так и не выполнялись, и клик «Подтвердить завершение» выглядел так, будто ничего не произошло. <code>ensureBotChannelAccess</code> расширен на <code>textChannelId</code>/<code>voiceChannelId</code>, чтобы существующие столы самовосстанавливались при рестарте.</li>
+          <li><strong>Молчаливый второй сбой в общем catch <code>button-handler.ts</code>/<code>select-handler.ts</code>.</strong> Фолбэк «Не удалось обработать действие» отправлялся как обычный <code>content</code> — если исходное сообщение уже было CV2 (например, панель ведущего), такое редактирование само падает, а эта вторая ошибка тихо проглатывалась. Реальное исключение внутри обработчика оставалось для хоста полностью невидимым.</li>
+          <li><strong>Панель регистрации всегда показывала «Городская», даже для классического стола.</strong> Дефолтный параметр <code>variant</code> подставлялся в 5 из 6 мест перерисовки панели вместо реального <code>table.gameVariant</code>.</li>
+          <li><strong>Неполная маска прав в приглашении бота.</strong> Задокументированная ранее рабочая ссылка не включала <code>Move Members</code>, которого требует <code>missingBotPermissions</code> — без него создание стола падало на самой первой проверке.</li>
+        </ul>
+      </div>
+
+      <div class="group change">
+        <p class="group-label">Изменено</p>
+        <ul>
+          <li>Панель регистрации переведена на Components V2, тем же паттерном, что панель ведущего и служебная панель.</li>
+          <li><code>sendPhaseAnnouncement</code> переписан на нормальные билдеры <code>discord.js</code> вместо сырых API-шейпов.</li>
+          <li><strong>Игра больше не объявляет открывающую «Договорку» автоматически при старте, по продуктовому решению.</strong> Фаза/номер ночи выставляются сразу (нужно для целостности БД и прав доступа), но карточка публикуется только когда ведущий сам выбирает «Ночь» на панели.</li>
+        </ul>
+      </div>
+
+      <div class="group add">
+        <p class="group-label">Добавлено</p>
+        <ul>
+          <li><strong>Косметическая нумерация столов по гильдии.</strong> Реальный <code>id</code> стола остаётся глобальным (customId, кэши, локи — не тронуты), но добавлен отдельный, никогда не переиспользуемый счётчик на гильдию — хосты и игроки видят небольшой номер «Стол №N», начинающийся с 1 на каждом сервере, а не сквозной номер, продолжающийся с других серверов.</li>
+        </ul>
+      </div>
+
+      <div class="entry-footer"><code>npm run check</code> зелёный — <strong>386/386</strong> (было 383) · ничего не закоммичено.</div>
     </article>
 
     <article class="entry" id="b23e802">
